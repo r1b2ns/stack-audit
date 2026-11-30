@@ -53,7 +53,7 @@ jobs:
       - run: flutter test
 
   ios:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -61,6 +61,11 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - name: Pick an iPhone simulator
+        run: |
+          xcodebuild -version
+          udid=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          echo "SIMULATOR_ID=$udid" >> "$GITHUB_ENV"
       - name: Kotlin tests on the iOS simulator
         run: ./gradlew :stackaudit-core:iosSimulatorArm64Test :stackaudit-ktor:iosSimulatorArm64Test
       - name: Build StackAuditKit.xcframework
@@ -69,10 +74,10 @@ jobs:
         run: >
           xcodebuild test
           -scheme StackAudit
-          -destination 'platform=iOS Simulator,name=iPhone 16'
+          -destination "platform=iOS Simulator,id=$SIMULATOR_ID"
       - name: Demo app tests
         run: |
           brew install xcodegen
           cd samples/ios
           xcodegen generate
-          xcodebuild test -project StackAuditDemo.xcodeproj -scheme StackAuditDemo -destination 'platform=iOS Simulator,name=iPhone 16'
+          xcodebuild test -project StackAuditDemo.xcodeproj -scheme StackAuditDemo -destination "platform=iOS Simulator,id=$SIMULATOR_ID"
