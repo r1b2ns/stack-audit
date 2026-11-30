@@ -44,6 +44,10 @@ enum FrameLog {
     }
 }
 
+final class CallbackBox<T>: @unchecked Sendable {
+    var value: T?
+}
+
 extension Array {
     func asyncMap<T>(_ transform: (Element) async throws -> T) async rethrows -> [T] {
         var results: [T] = []
@@ -72,6 +76,21 @@ final class WebSocketCaptureTests: XCTestCase {
 
     private func target() -> String { "\(url.host!):\(url.port!)/chat" }
 
+    private func callback<T>(
+        _ label: String,
+        timeout: TimeInterval = 10,
+        _ start: (@escaping (T) -> Void) -> Void
+    ) async throws -> T {
+        let done = expectation(description: label)
+        let box = CallbackBox<T>()
+        start { value in
+            box.value = value
+            done.fulfill()
+        }
+        await fulfillment(of: [done], timeout: timeout)
+        return try XCTUnwrap(box.value, "\(label) did not complete within \(timeout) s")
+    }
+
     func testHooksEverySelectorOnTheConcreteTaskClass() {
         XCTAssertEqual(WebSocketCapture.installations, 1)
         XCTAssertEqual(
@@ -84,19 +103,11 @@ final class WebSocketCaptureTests: XCTestCase {
     func testCapturesPlainTaskWithCompletionHandlers() async throws {
         let task = session.webSocketTask(with: url)
         task.resume()
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            task.send(.string("hello")) { error in
-                if let error { continuation.resume(throwing: error) } else { continuation.resume() }
-            }
-        }
-        let echoed = try await withCheckedThrowingContinuation { continuation in
-            task.receive { continuation.resume(with: $0) }
-        }
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            task.sendPing { error in
-                if let error { continuation.resume(throwing: error) } else { continuation.resume() }
-            }
-        }
+        let sendError: Error? = try await callback("send") { done in task.send(.string("hello")) { done($0) } }
+        XCTAssertNil(sendError)
+        let echoed = try await callback("receive") { done in task.receive { done($0) } }.get()
+        let pingError: Error? = try await callback("ping") { done in task.sendPing { done($0) } }
+        XCTAssertNil(pingError)
         task.cancel(with: .normalClosure, reason: Data("bye".utf8))
 
         if case let .string(text) = echoed { XCTAssertEqual(text, "hello") } else { XCTFail("expected text") }
