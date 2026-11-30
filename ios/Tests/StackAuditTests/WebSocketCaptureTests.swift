@@ -177,19 +177,11 @@ final class WebSocketCaptureTests: XCTestCase {
     func testWrappedTaskIsRecordedExactlyOnceWithCompletionHandlers() async throws {
         let socket = session.auditedWebSocketTask(with: url, protocols: ["chat.v1"])
         socket.resume()
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            socket.send(.string("hello")) { error in
-                if let error { continuation.resume(throwing: error) } else { continuation.resume() }
-            }
-        }
-        _ = try await withCheckedThrowingContinuation { continuation in
-            socket.receive { continuation.resume(with: $0) }
-        }
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            socket.sendPing { error in
-                if let error { continuation.resume(throwing: error) } else { continuation.resume() }
-            }
-        }
+        let sendError: Error? = try await callback("send") { done in socket.send(.string("hello")) { done($0) } }
+        XCTAssertNil(sendError)
+        _ = try await callback("receive") { done in socket.receive { done($0) } }.get()
+        let pingError: Error? = try await callback("ping") { done in socket.sendPing { done($0) } }
+        XCTAssertNil(pingError)
         socket.cancel()
 
         let frames = try await FrameLog.frames()

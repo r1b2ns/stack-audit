@@ -13,6 +13,9 @@ final class StackAuditURLProtocol: URLProtocol, URLSessionDataDelegate {
     private var sentBody: Data?
     private var startedAt = Date()
     private var limit: Int64 = 0
+    private var handlesCookies = false
+    private var hasOwnCookieHeader = false
+    private var sentHeaders: [String: String] = [:]
 
     override class func canInit(with request: URLRequest) -> Bool {
         guard StackAuditBridge.shared.isCapturing else { return false }
@@ -43,6 +46,13 @@ final class StackAuditURLProtocol: URLProtocol, URLSessionDataDelegate {
             mutable.httpBodyStream = nil
             mutable.httpBody = body
         }
+        handlesCookies = request.httpShouldHandleCookies
+        hasOwnCookieHeader = request.value(forHTTPHeaderField: "Cookie") != nil
+        if handlesCookies {
+            mutable.httpShouldHandleCookies = false
+            if !hasOwnCookieHeader { Self.attachCookies(to: mutable) }
+        }
+        sentHeaders = mutable.allHTTPHeaderFields ?? [:]
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = Self.innerProtocolClasses + (configuration.protocolClasses ?? []).filter { $0 != StackAuditURLProtocol.self }
         let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
@@ -63,8 +73,28 @@ final class StackAuditURLProtocol: URLProtocol, URLSessionDataDelegate {
         completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
     ) {
         self.response = response
+        storeCookies(from: response)
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         completionHandler(.allow)
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest next: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        storeCookies(from: response)
+        guard handlesCookies, !hasOwnCookieHeader,
+              let mutable = (next as NSURLRequest).mutableCopy() as? NSMutableURLRequest
+        else {
+            completionHandler(next)
+            return
+        }
+        mutable.setValue(nil, forHTTPHeaderField: "Cookie")
+        Self.attachCookies(to: mutable)
+        completionHandler(mutable as URLRequest)
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
@@ -112,7 +142,7 @@ final class StackAuditURLProtocol: URLProtocol, URLSessionDataDelegate {
             source: "urlsession",
             method: request.httpMethod ?? "GET",
             url: (finalURL ?? request.url)?.absoluteString ?? "",
-            requestHeaders: request.allHTTPHeaderFields ?? [:],
+            requestHeaders: sentHeaders,
             requestBody: requestBody,
             status: Int32(http?.statusCode ?? 0),
             responseHeaders: responseHeaders,
@@ -123,6 +153,21 @@ final class StackAuditURLProtocol: URLProtocol, URLSessionDataDelegate {
             requestBodySize: Int64(sentBody?.count ?? -1),
             responseBodySize: response == nil ? -1 : receivedTotal
         )
+    }
+
+    private func storeCookies(from response: URLResponse?) {
+        guard handlesCookies, let http = response as? HTTPURLResponse, let url = http.url else { return }
+        let headers = http.allHeaderFields.reduce(into: [String: String]()) { result, item in
+            result[String(describing: item.key)] = String(describing: item.value)
+        }
+        let cookies = HTTPCookie.cookies(withResponseHeaderFields: headers, for: url)
+        guard !cookies.isEmpty else { return }
+        HTTPCookieStorage.shared.setCookies(cookies, for: url, mainDocumentURL: request.mainDocumentURL ?? url)
+    }
+
+    private static func attachCookies(to request: NSMutableURLRequest) {
+        guard let url = request.url, let cookies = HTTPCookieStorage.shared.cookies(for: url), !cookies.isEmpty else { return }
+        HTTPCookie.requestHeaderFields(with: cookies).forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
     }
 
     private static func read(_ stream: InputStream) -> Data {

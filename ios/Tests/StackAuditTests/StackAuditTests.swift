@@ -17,6 +17,14 @@ final class MockURLProtocol: URLProtocol {
         do {
             guard let handler = Self.handler else { throw URLError(.badServerResponse) }
             let (response, data) = try handler(request)
+            if (300 ..< 400).contains(response.statusCode),
+               let location = response.value(forHTTPHeaderField: "Location"),
+               let target = URL(string: location, relativeTo: request.url) {
+                var next = request
+                next.url = target.absoluteURL
+                client?.urlProtocol(self, wasRedirectedTo: next, redirectResponse: response)
+                return
+            }
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: data)
             client?.urlProtocolDidFinishLoading(self)
@@ -42,7 +50,25 @@ final class StackAuditTests: XCTestCase {
             )!
             return (response, Data(#"{"ok":true,"access_token":"zzzzzzzzzzzz9999"}"#.utf8))
         }
+        clearCookies()
         try await StackAuditKit.StackAudit.shared.clear()
+    }
+
+    override func tearDown() {
+        clearCookies()
+    }
+
+    private func clearCookies() {
+        let storage = HTTPCookieStorage.shared
+        storage.cookies?.filter { $0.domain.hasSuffix("api.test") }.forEach(storage.deleteCookie)
+    }
+
+    private func storedCookie(_ name: String) -> String? {
+        HTTPCookieStorage.shared.cookies(for: URL(string: "https://api.test/")!)?.first { $0.name == name }?.value
+    }
+
+    private func respond(status: Int = 200, headers: [String: String] = [:], to request: URLRequest) -> (HTTPURLResponse, Data) {
+        (HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!, Data())
     }
 
     private func exported() async throws -> String {
@@ -118,6 +144,71 @@ final class StackAuditTests: XCTestCase {
         let log = try await exported()
         XCTAssertTrue(log.contains("api.test/offline"), log)
         XCTAssertTrue(log.contains(#""status":null"#), log)
+    }
+
+    func testStoredCookiesAreSentAndNewOnesAreStored() async throws {
+        HTTPCookieStorage.shared.setCookie(HTTPCookie(properties: [
+            .domain: "api.test", .path: "/", .name: "guest", .value: "guestcookievalue", .secure: "TRUE",
+        ])!)
+        MockURLProtocol.handler = { [unowned self] request in
+            respond(headers: ["Set-Cookie": "session=abc; Path=/; Secure; HttpOnly"], to: request)
+        }
+        let session = URLSession(configuration: .default)
+        _ = try await session.data(from: URL(string: "https://api.test/api/first")!)
+        _ = try await session.data(from: URL(string: "https://api.test/api/second")!)
+
+        XCTAssertEqual(MockURLProtocol.received.count, 2)
+        XCTAssertEqual(MockURLProtocol.received[0].value(forHTTPHeaderField: "Cookie"), "guest=guestcookievalue")
+        let second = MockURLProtocol.received[1].value(forHTTPHeaderField: "Cookie") ?? ""
+        XCTAssertTrue(second.contains("session=abc"), second)
+        XCTAssertTrue(second.contains("guest=guestcookievalue"), second)
+        XCTAssertEqual(storedCookie("session"), "abc")
+
+        let log = try await exported()
+        XCTAssertTrue(log.contains("••••alue"), log)
+        XCTAssertFalse(log.contains("guestcookievalue"), log)
+    }
+
+    func testRequestsThatOptOutOfCookiesAreLeftAlone() async throws {
+        HTTPCookieStorage.shared.setCookie(HTTPCookie(properties: [
+            .domain: "api.test", .path: "/", .name: "guest", .value: "1",
+        ])!)
+        MockURLProtocol.handler = { [unowned self] request in
+            respond(headers: ["Set-Cookie": "session=abc; Path=/"], to: request)
+        }
+        var request = URLRequest(url: URL(string: "https://api.test/plain")!)
+        request.httpShouldHandleCookies = false
+        _ = try await URLSession(configuration: .default).data(for: request)
+
+        XCTAssertNil(MockURLProtocol.received.first?.value(forHTTPHeaderField: "Cookie"))
+        XCTAssertNil(storedCookie("session"))
+    }
+
+    func testExplicitCookieHeaderIsKept() async throws {
+        HTTPCookieStorage.shared.setCookie(HTTPCookie(properties: [
+            .domain: "api.test", .path: "/", .name: "guest", .value: "1",
+        ])!)
+        MockURLProtocol.handler = { [unowned self] request in respond(to: request) }
+        var request = URLRequest(url: URL(string: "https://api.test/own")!)
+        request.setValue("mine=2", forHTTPHeaderField: "Cookie")
+        _ = try await URLSession(configuration: .default).data(for: request)
+
+        XCTAssertEqual(MockURLProtocol.received.first?.value(forHTTPHeaderField: "Cookie"), "mine=2")
+    }
+
+    func testCookiesSetDuringRedirectsAreStoredAndSent() async throws {
+        MockURLProtocol.handler = { [unowned self] request in
+            if request.url?.path == "/login" {
+                return respond(status: 302, headers: ["Location": "/home", "Set-Cookie": "session=abc; Path=/"], to: request)
+            }
+            return respond(to: request)
+        }
+        let (_, response) = try await URLSession(configuration: .default).data(from: URL(string: "https://api.test/login")!)
+
+        XCTAssertEqual(response.url?.path, "/home")
+        XCTAssertEqual(MockURLProtocol.received.map { $0.url?.path }, ["/login", "/home"])
+        XCTAssertEqual(MockURLProtocol.received.last?.value(forHTTPHeaderField: "Cookie"), "session=abc")
+        XCTAssertEqual(storedCookie("session"), "abc")
     }
 
     func testNonHttpSchemesAreIgnored() {
