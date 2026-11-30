@@ -9,6 +9,8 @@
   <a href="https://central.sonatype.com/namespace/io.github.r1b2ns"><img alt="Maven Central" src="https://img.shields.io/maven-central/v/io.github.r1b2ns/stackaudit-core"></a>
   <a href="https://github.com/r1b2ns/stack-audit/releases"><img alt="GitHub release" src="https://img.shields.io/github/v/release/r1b2ns/stack-audit"></a>
   <a href="https://pub.dev/packages/stack_audit"><img alt="pub.dev" src="https://img.shields.io/pub/v/stack_audit"></a>
+  <a href="https://swiftpackageindex.com/r1b2ns/stack-audit"><img alt="Swift versions" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fr1b2ns%2Fstack-audit%2Fbadge%3Ftype%3Dswift-versions"></a>
+  <a href="https://swiftpackageindex.com/r1b2ns/stack-audit"><img alt="Swift platforms" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fr1b2ns%2Fstack-audit%2Fbadge%3Ftype%3Dplatforms"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache%202.0-blue"></a>
   <img alt="Platforms" src="https://img.shields.io/badge/platforms-Android%20%7C%20iOS%20%7C%20KMP%20%7C%20Flutter-informational">
   <img alt="Kotlin Multiplatform" src="https://img.shields.io/badge/Kotlin-Multiplatform-7F52FF?logo=kotlin&logoColor=white">
@@ -74,15 +76,15 @@ Requirements:
 
 ```kotlin
 dependencies {
-    debugImplementation("io.github.r1b2ns:stackaudit-android:0.4.1")
-    debugImplementation("io.github.r1b2ns:stackaudit-ui:0.4.1")
-    releaseImplementation("io.github.r1b2ns:stackaudit-noop:0.4.1")
+    debugImplementation("io.github.r1b2ns:stackaudit-android:0.4.2")
+    debugImplementation("io.github.r1b2ns:stackaudit-ui:0.4.2")
+    releaseImplementation("io.github.r1b2ns:stackaudit-noop:0.4.2")
 
-    debugImplementation("io.github.r1b2ns:stackaudit-ktor:0.4.1")
-    releaseImplementation("io.github.r1b2ns:stackaudit-ktor-noop:0.4.1")
+    debugImplementation("io.github.r1b2ns:stackaudit-ktor:0.4.2")
+    releaseImplementation("io.github.r1b2ns:stackaudit-ktor-noop:0.4.2")
 
-    debugImplementation("io.github.r1b2ns:stackaudit-sqldelight:0.4.1")
-    releaseImplementation("io.github.r1b2ns:stackaudit-sqldelight-noop:0.4.1")
+    debugImplementation("io.github.r1b2ns:stackaudit-sqldelight:0.4.2")
+    releaseImplementation("io.github.r1b2ns:stackaudit-sqldelight-noop:0.4.2")
 }
 ```
 
@@ -115,7 +117,7 @@ Apply it in the app module, next to `com.android.application`. It does nothing i
 ```kotlin
 plugins {
     id("com.android.application")
-    id("io.github.r1b2ns.stackaudit") version "0.4.1"
+    id("io.github.r1b2ns.stackaudit") version "0.4.2"
 }
 
 stackAudit {
@@ -142,7 +144,7 @@ https://github.com/r1b2ns/stack-audit
 Or add it to `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/r1b2ns/stack-audit", from: "0.4.1")
+.package(url: "https://github.com/r1b2ns/stack-audit", from: "0.4.2")
 ```
 
 The package requires iOS 15 or later.
@@ -209,11 +211,11 @@ Add the artifacts to the shared module and the no-op twins to release builds of 
 
 ```kotlin
 commonMain.dependencies {
-    implementation("io.github.r1b2ns:stackaudit-core:0.4.1")
-    implementation("io.github.r1b2ns:stackaudit-ktor:0.4.1")
-    implementation("io.github.r1b2ns:stackaudit-sqldelight:0.4.1")
-    implementation("io.github.r1b2ns:stackaudit-settings:0.4.1")
-    implementation("io.github.r1b2ns:stackaudit-ui:0.4.1")
+    implementation("io.github.r1b2ns:stackaudit-core:0.4.2")
+    implementation("io.github.r1b2ns:stackaudit-ktor:0.4.2")
+    implementation("io.github.r1b2ns:stackaudit-sqldelight:0.4.2")
+    implementation("io.github.r1b2ns:stackaudit-settings:0.4.2")
+    implementation("io.github.r1b2ns:stackaudit-ui:0.4.2")
 }
 ```
 

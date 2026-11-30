@@ -1,3 +1,7 @@
+## 0.1.1
+
+- Uses StackAudit 0.4.2: secrets inside JSON stored in string values are now masked.
+
 ## 0.1.0
 
 - First release on pub.dev, in beta.
