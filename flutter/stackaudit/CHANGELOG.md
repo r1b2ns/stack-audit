@@ -1,3 +1,7 @@
+## 0.1.2
+
+- Uses StackAudit 0.4.3: on iOS, recorded URLSession requests keep the app's cookies and store the cookies they receive.
+
 ## 0.1.1
 
 - Uses StackAudit 0.4.2: secrets inside JSON stored in string values are now masked.

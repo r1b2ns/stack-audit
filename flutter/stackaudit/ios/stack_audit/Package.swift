@@ -8,7 +8,7 @@ let package = Package(
         .library(name: "stack-audit", targets: ["stack_audit"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/r1b2ns/stack-audit.git", from: "0.4.2"),
+        .package(url: "https://github.com/r1b2ns/stack-audit.git", from: "0.4.3"),
         .package(name: "FlutterFramework", path: "../FlutterFramework"),
     ],
     targets: [
