@@ -107,10 +107,7 @@ The no-op twins keep the same API and do nothing, so release builds carry no cap
 
 #### Gradle plugin (optional)
 
-> [!NOTE]
-> The Gradle plugin is not on the Gradle Plugin Portal yet, so `id("io.github.r1b2ns.stackaudit")` will not resolve. Until it is, capture OkHttp with `OkHttpClient.Builder().audited()` or `addInterceptor(StackAuditInterceptor())`.
-
-The plugin adds the StackAudit interceptor to every OkHttp client in your app and its dependencies, with no code changes. At build time it rewrites each `OkHttpClient.Builder().build()` call to go through StackAudit (an ASM bytecode transform from the Android Gradle Plugin's instrumentation API).
+The plugin is published on the [Gradle Plugin Portal](https://plugins.gradle.org/plugin/io.github.r1b2ns.stackaudit). It adds the StackAudit interceptor to every OkHttp client in your app and its dependencies, with no code changes. At build time it rewrites each `OkHttpClient.Builder().build()` call to go through StackAudit (an ASM bytecode transform from the Android Gradle Plugin's instrumentation API).
 
 Apply it in the app module, next to `com.android.application`. It does nothing in library modules, because the app module already transforms the classes of its dependencies.
 
