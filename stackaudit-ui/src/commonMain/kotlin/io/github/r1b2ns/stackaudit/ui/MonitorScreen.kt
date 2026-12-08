@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,114 +35,136 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.r1b2ns.stackaudit.ResourceSample
+import io.github.r1b2ns.stackaudit.StackAudit
 import kotlinx.coroutines.delay
 
 private const val TickMillis = 2_000L
 
 @Composable
 internal fun MonitorScreen() {
-    val feed = remember { PrototypeResourceFeed(resourcePlatform, start = now(), interval = TickMillis) }
-    var snapshot by remember { mutableStateOf(feed.snapshot()) }
+    val live by remember { StackAudit.resources }.collectAsState(emptyList())
+    val feed = remember { SimulatedResourceFeed(resourcePlatform, start = now(), interval = TickMillis) }
+    var simulated by remember { mutableStateOf(feed.snapshot()) }
     var paused by remember { mutableStateOf(false) }
+    var frozen by remember { mutableStateOf<List<ResourceSample>?>(null) }
     var window by remember { mutableStateOf(ResourceWindow.FiveMinutes) }
     LaunchedEffect(paused) {
+        frozen = if (paused) live else null
         while (!paused) {
             delay(TickMillis)
-            snapshot = feed.next(now())
+            simulated = feed.next(now())
         }
     }
-    val latest = snapshot.latest ?: return
-    val samples = ResourceStats.window(snapshot.samples, window, latest.timestamp)
+    val all = frozen ?: live
+    val latest = all.lastOrNull()
+    val samples = if (latest == null) emptyList() else ResourceStats.window(all, window, latest.timestamp) { it.timestamp }
+    val simulatedLatest = simulated.latest ?: return
+    val simulatedSamples = ResourceStats.window(simulated.samples, window, simulatedLatest.timestamp) { it.timestamp }
     TabScreen(
         "Monitor",
         trailing = { BarText(if (paused) "Resume" else "Pause") { paused = !paused } },
     ) {
-        WarningCard(
-            title = "Prototype",
-            text = "These numbers are simulated so the layout can be reviewed. Real samples come from the app process once the collector is built.",
-        )
+        if (latest == null) {
+            WarningCard(
+                title = "No Samples Yet",
+                text = monitoringOffReason() ?: "The first sample arrives within a few seconds.",
+            )
+        }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Segmented(ResourceWindow.entries, window, ResourceWindow::title, { window = it })
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MetricTile("CPU", ResourceStats.percent(latest.cpuPercent), ResourceStats.cpuValues(samples), palette.accent, Modifier.weight(1f))
-                MetricTile("Memory", Presentation.bytes(latest.memoryBytes), ResourceStats.memoryValues(samples), palette.purpleText, Modifier.weight(1f))
+                MetricTile("CPU", ResourceStats.percent(latest?.cpuPercent), ResourceStats.cpuValues(samples), palette.accent, Modifier.weight(1f))
+                MetricTile("Memory", ResourceStats.memory(latest?.memoryBytes), ResourceStats.memoryValues(samples), palette.purpleText, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MetricTile("App on Disk", Presentation.bytes(snapshot.appDiskBytes), null, palette.orangeText, Modifier.weight(1f))
-                MetricTile("Battery", "${latest.batteryLevel}%", samples.map { it.batteryLevel.toDouble() }, palette.greenText, Modifier.weight(1f))
+                MetricTile("App on Disk", Presentation.bytes(simulated.appDiskBytes), null, palette.orangeText, Modifier.weight(1f), simulated = true)
+                MetricTile("Battery", "${simulatedLatest.batteryLevel}%", simulatedSamples.map { it.batteryLevel.toDouble() }, palette.greenText, Modifier.weight(1f), simulated = true)
             }
         }
-        CpuSection(snapshot, samples)
-        MemorySection(snapshot, samples)
-        DiskSection(snapshot, samples)
-        BatterySection(snapshot, samples, window)
-        snapshot.frames?.let { FramesSection(it) }
-        AlertsSection(snapshot.alerts)
+        CpuSection(latest, samples)
+        MemorySection(latest, samples)
+        DiskSection(simulated, simulatedSamples)
+        BatterySection(simulated, simulatedSamples, window)
+        simulated.frames?.let { FramesSection(it) }
+        AlertsSection(simulated.alerts)
     }
+}
+
+private fun monitoringOffReason(): String? {
+    val config = StackAudit.config ?: return "StackAudit is not started."
+    if (!config.resources.enabled) return "Resource monitoring is turned off in the app's StackAudit configuration."
+    if (resourcePlatform == ResourcePlatform.Jvm) return "Resource monitoring is not available on this platform."
+    return null
+}
+
+@Composable
+private fun SimulatedTag() {
+    Tag("Simulated", Tone.Gray)
 }
 
 @Composable
 private fun CpuSection(
-    snapshot: ResourceSnapshot,
+    latest: ResourceSample?,
     samples: List<ResourceSample>,
 ) {
     val values = ResourceStats.cpuValues(samples)
     CardSection(
         title = "CPU",
-        footer = "Share of all cores used by this app. ${if (snapshot.platform == ResourcePlatform.Apple) "Read from task_threads." else "Read from /proc/self/stat."}",
+        footer = "Share of all cores used by this app, sampled every ${StackAudit.config?.resources?.interval ?: "2s"}. ${if (resourcePlatform == ResourcePlatform.Apple) "Read from getrusage and task_threads." else "Read from /proc/self/stat."}",
     ) {
         ChartBlock(values, palette.accent, ceiling = 100.0, unit = "%")
         CardDivider()
-        LabeledRow("Average", ResourceStats.percent(ResourceStats.average(values)))
+        LabeledRow("Now", ResourceStats.percent(latest?.cpuPercent))
         CardDivider()
-        LabeledRow("Peak", ResourceStats.percent(ResourceStats.peak(values)))
-        val total = snapshot.threads.sumOf { it.value }
-        snapshot.threads.forEach { thread ->
+        LabeledRow("Average", ResourceStats.percent(values.takeIf { it.isNotEmpty() }?.let(ResourceStats::average)))
+        CardDivider()
+        LabeledRow("Peak", ResourceStats.percent(values.takeIf { it.isNotEmpty() }?.let(ResourceStats::peak)))
+        val all = latest?.threads.orEmpty()
+        val total = all.sumOf { it.cpuPercent }
+        ResourceStats.visibleThreads(all).forEach { thread ->
             CardDivider()
-            ShareRow(thread.label, ResourceStats.percent(thread.value), if (total <= 0) 0f else (thread.value / total).toFloat(), palette.accent)
+            ShareRow(thread.name, ResourceStats.percent(thread.cpuPercent), ResourceStats.share(thread.cpuPercent, total), palette.accent)
         }
     }
 }
 
 @Composable
 private fun MemorySection(
-    snapshot: ResourceSnapshot,
+    latest: ResourceSample?,
     samples: List<ResourceSample>,
 ) {
-    val latest = snapshot.latest ?: return
     val values = ResourceStats.memoryValues(samples)
+    val apple = resourcePlatform == ResourcePlatform.Apple
     CardSection(
         title = "Memory",
         footer =
-            if (snapshot.platform == ResourcePlatform.Apple) {
-                "Footprint is the number iOS uses to end the app. The limit comes from os_proc_available_memory."
+            if (apple) {
+                "Footprint from task_info, the number iOS uses to end the app."
             } else {
-                "Resident memory from /proc/self/statm. The breakdown comes from Debug.MemoryInfo, read every few minutes."
+                "Resident memory from /proc/self/statm."
             },
     ) {
         ChartBlock(values, palette.purpleText, ceiling = null, unit = " MB")
         CardDivider()
-        LabeledRow(if (snapshot.platform == ResourcePlatform.Apple) "Footprint" else "Resident", Presentation.bytes(latest.memoryBytes))
-        snapshot.memoryHeadroom?.let {
-            CardDivider()
-            LabeledRow(it.label, Presentation.bytes(it.bytes))
-        }
-        snapshot.memoryParts.forEach { part ->
-            CardDivider()
-            ShareRow(part.label, Presentation.bytes(part.bytes), ResourceStats.share(part.bytes, latest.memoryBytes), palette.purpleText)
-        }
+        LabeledRow(if (apple) "Footprint" else "Resident", ResourceStats.memory(latest?.memoryBytes))
+        CardDivider()
+        LabeledRow("Average", values.takeIf { it.isNotEmpty() }?.let { ResourceStats.memory((ResourceStats.average(it) * 1_000_000).toLong()) } ?: "–")
+        CardDivider()
+        LabeledRow("Peak", values.takeIf { it.isNotEmpty() }?.let { ResourceStats.memory((ResourceStats.peak(it) * 1_000_000).toLong()) } ?: "–")
     }
 }
 
 @Composable
 private fun DiskSection(
-    snapshot: ResourceSnapshot,
-    samples: List<ResourceSample>,
+    snapshot: SimulatedSnapshot,
+    samples: List<SimulatedSample>,
 ) {
     val total = snapshot.appDiskBytes
     CardSection(
         title = "Disk",
-        footer = "Folder sizes are measured every 5 minutes and when this tab opens.",
+        footer = "Folder sizes will be measured every 5 minutes and when this tab opens.",
+        trailing = { SimulatedTag() },
     ) {
         snapshot.diskParts.forEachIndexed { index, part ->
             if (index > 0) CardDivider()
@@ -158,14 +181,15 @@ private fun DiskSection(
 
 @Composable
 private fun BatterySection(
-    snapshot: ResourceSnapshot,
-    samples: List<ResourceSample>,
+    snapshot: SimulatedSnapshot,
+    samples: List<SimulatedSample>,
     window: ResourceWindow,
 ) {
     val latest = snapshot.latest ?: return
     CardSection(
         title = "Battery",
         footer = "Neither Android nor iOS reports battery use per app. These values are for the whole device; compare them with CPU, network and disk above.",
+        trailing = { SimulatedTag() },
     ) {
         LabeledRow("Level", "${latest.batteryLevel}%")
         CardDivider()
@@ -190,6 +214,7 @@ private fun FramesSection(frames: FrameStats) {
     CardSection(
         title = "Flutter Frames",
         footer = "Shown only in Flutter apps. A frame is slow when build or raster takes longer than 16 ms.",
+        trailing = { SimulatedTag() },
     ) {
         LabeledRow("Frames", frames.total.toString())
         CardDivider()
@@ -204,7 +229,7 @@ private fun FramesSection(frames: FrameStats) {
 @Composable
 private fun AlertsSection(alerts: List<ResourceAlert>) {
     if (alerts.isEmpty()) return
-    CardSection(title = "Events") {
+    CardSection(title = "Events", trailing = { SimulatedTag() }) {
         alerts.forEachIndexed { index, alert ->
             if (index > 0) CardDivider()
             Row(
@@ -223,6 +248,7 @@ private fun AlertsSection(alerts: List<ResourceAlert>) {
     }
 }
 
+
 @Composable
 private fun MetricTile(
     title: String,
@@ -230,6 +256,7 @@ private fun MetricTile(
     values: List<Double>?,
     color: Color,
     modifier: Modifier = Modifier,
+    simulated: Boolean = false,
 ) {
     Column(
         modifier
@@ -238,7 +265,10 @@ private fun MetricTile(
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Txt(title, size = 13f, color = palette.secondary, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Txt(title, Modifier.weight(1f, fill = false), size = 13f, color = palette.secondary, maxLines = 1)
+            if (simulated) SimulatedTag()
+        }
         Txt(value, size = 22f, weight = FontWeight.Bold, maxLines = 1)
         if (values != null && values.size > 1) {
             LineChart(values, color, Modifier.fillMaxWidth().height(28.dp), fill = false)

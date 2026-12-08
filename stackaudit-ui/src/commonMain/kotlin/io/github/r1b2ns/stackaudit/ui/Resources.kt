@@ -1,5 +1,7 @@
 package io.github.r1b2ns.stackaudit.ui
 
+import io.github.r1b2ns.stackaudit.ResourceSample
+import io.github.r1b2ns.stackaudit.ThreadUsage
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -29,18 +31,11 @@ internal enum class ThermalLevel(val title: String, val tone: Tone) {
     Critical("Critical", Tone.Red),
 }
 
-internal data class ResourceSample(
+internal data class SimulatedSample(
     val timestamp: Long,
-    val cpuPercent: Double,
-    val memoryBytes: Long,
     val diskReadBytes: Long,
     val diskWriteBytes: Long,
     val batteryLevel: Int,
-)
-
-internal data class UsagePart(
-    val label: String,
-    val value: Double,
 )
 
 internal data class SizePart(
@@ -62,12 +57,9 @@ internal data class ResourceAlert(
     val tone: Tone,
 )
 
-internal data class ResourceSnapshot(
+internal data class SimulatedSnapshot(
     val platform: ResourcePlatform,
-    val samples: List<ResourceSample>,
-    val threads: List<UsagePart>,
-    val memoryParts: List<SizePart>,
-    val memoryHeadroom: SizePart?,
+    val samples: List<SimulatedSample>,
     val diskParts: List<SizePart>,
     val deviceFree: Long,
     val charge: ChargeState,
@@ -76,26 +68,27 @@ internal data class ResourceSnapshot(
     val frames: FrameStats?,
     val alerts: List<ResourceAlert>,
 ) {
-    val latest: ResourceSample? get() = samples.lastOrNull()
+    val latest: SimulatedSample? get() = samples.lastOrNull()
     val appDiskBytes: Long get() = diskParts.sumOf { it.bytes }
 }
 
 internal object ResourceStats {
-    fun window(
-        samples: List<ResourceSample>,
+    fun <T> window(
+        items: List<T>,
         window: ResourceWindow,
         now: Long,
-    ): List<ResourceSample> = samples.filter { it.timestamp > now - window.millis && it.timestamp <= now }
+        time: (T) -> Long,
+    ): List<T> = items.filter { time(it) > now - window.millis && time(it) <= now }
 
     fun average(values: List<Double>): Double = if (values.isEmpty()) 0.0 else values.sum() / values.size
 
     fun peak(values: List<Double>): Double = values.maxOrNull() ?: 0.0
 
-    fun percent(value: Double): String = "${value.roundToInt()}%"
+    fun percent(value: Double?): String = if (value == null) "–" else "${value.roundToInt()}%"
 
     fun rate(
-        samples: List<ResourceSample>,
-        bytes: (ResourceSample) -> Long,
+        samples: List<SimulatedSample>,
+        bytes: (SimulatedSample) -> Long,
     ): Long {
         if (samples.size < 2) return 0
         val first = samples.first()
@@ -108,7 +101,7 @@ internal object ResourceStats {
 
     fun perSecond(bytes: Long): String = "${Presentation.bytes(bytes)}/s"
 
-    fun batteryDrop(samples: List<ResourceSample>): Int {
+    fun batteryDrop(samples: List<SimulatedSample>): Int {
         if (samples.size < 2) return 0
         return max(0, samples.first().batteryLevel - samples.last().batteryLevel)
     }
@@ -118,12 +111,21 @@ internal object ResourceStats {
         total: Long,
     ): Float = if (total <= 0) 0f else (part.toDouble() / total).toFloat().coerceIn(0f, 1f)
 
-    fun memoryValues(samples: List<ResourceSample>): List<Double> = samples.map { it.memoryBytes / 1_000_000.0 }
+    fun share(
+        part: Double,
+        total: Double,
+    ): Float = if (total <= 0.0) 0f else (part / total).toFloat().coerceIn(0f, 1f)
 
-    fun cpuValues(samples: List<ResourceSample>): List<Double> = samples.map { it.cpuPercent }
+    fun cpuValues(samples: List<ResourceSample>): List<Double> = samples.mapNotNull { it.cpuPercent }
+
+    fun memoryValues(samples: List<ResourceSample>): List<Double> = samples.mapNotNull { it.memoryBytes?.let { bytes -> bytes / 1_000_000.0 } }
+
+    fun visibleThreads(threads: List<ThreadUsage>): List<ThreadUsage> = threads.filter { it.cpuPercent >= 0.5 }
+
+    fun memory(bytes: Long?): String = if (bytes == null) "–" else Presentation.bytes(bytes)
 }
 
-internal class PrototypeResourceFeed(
+internal class SimulatedResourceFeed(
     private val platform: ResourcePlatform,
     seed: Int = 7,
     start: Long,
@@ -131,9 +133,7 @@ internal class PrototypeResourceFeed(
     history: ResourceWindow = ResourceWindow.FifteenMinutes,
 ) {
     private val random = Random(seed)
-    private val samples = ArrayList<ResourceSample>()
-    private var cpu = 9.0
-    private var memory = 182_000_000.0
+    private val samples = ArrayList<SimulatedSample>()
     private var read = 0L
     private var written = 0L
     private var battery = 78.0
@@ -146,66 +146,33 @@ internal class PrototypeResourceFeed(
         alerts += initialAlerts(start)
     }
 
-    fun next(now: Long): ResourceSnapshot {
+    fun next(now: Long): SimulatedSnapshot {
         step(now)
         return snapshot()
     }
 
-    fun snapshot(): ResourceSnapshot {
-        val last = samples.last()
-        return ResourceSnapshot(
+    fun snapshot(): SimulatedSnapshot =
+        SimulatedSnapshot(
             platform = platform,
             samples = samples.toList(),
-            threads = threads(last.cpuPercent),
-            memoryParts = memoryParts(last.memoryBytes),
-            memoryHeadroom = headroom(last.memoryBytes),
             diskParts = diskParts(),
             deviceFree = 38_400_000_000,
             charge = ChargeState.Unplugged,
             lowPower = false,
-            thermal = if (last.cpuPercent > 60) ThermalLevel.Fair else ThermalLevel.Nominal,
+            thermal = ThermalLevel.Nominal,
             frames = FrameStats(total = 5_412, slowBuild = 38, slowRaster = 12, worstMs = 94),
             alerts = alerts.sortedByDescending { it.timestamp },
         )
-    }
 
     private fun step(timestamp: Long) {
         val spike = random.nextDouble() < 0.04
-        cpu = if (spike) 55.0 + random.nextDouble() * 35.0 else (cpu * 0.7 + (6.0 + random.nextDouble() * 10.0) * 0.3)
-        memory += random.nextDouble(-1.5, 2.5) * 1_000_000
-        if (memory > 260_000_000 || random.nextDouble() < 0.01) memory -= 45_000_000
-        memory = min(max(memory, 140_000_000.0), 300_000_000.0)
         read += (random.nextDouble() * 40_000).toLong() + if (spike) 900_000 else 0
         written += (random.nextDouble() * 12_000).toLong() + if (spike) 300_000 else 0
-        battery -= 0.006 + cpu / 10_000
-        samples += ResourceSample(timestamp, cpu, memory.toLong(), read, written, battery.roundToInt())
+        battery = min(100.0, max(0.0, battery - 0.008))
+        samples += SimulatedSample(timestamp, read, written, battery.roundToInt())
         val limit = (ResourceWindow.FifteenMinutes.millis / interval).toInt() + 1
         if (samples.size > limit) samples.removeAt(0)
     }
-
-    private fun threads(total: Double): List<UsagePart> {
-        val names =
-            when (platform) {
-                ResourcePlatform.Apple -> listOf("main" to 0.42, "1.ui" to 0.18, "1.raster" to 0.12, "com.apple.NSURLConnectionLoader" to 0.1, "Other" to 0.18)
-                else -> listOf("main" to 0.38, "1.ui" to 0.16, "RenderThread" to 0.14, "OkHttp Dispatcher" to 0.12, "Other" to 0.2)
-            }
-        return names.map { (name, weight) -> UsagePart(name, total * weight) }
-    }
-
-    private fun memoryParts(total: Long): List<SizePart> {
-        val split =
-            when (platform) {
-                ResourcePlatform.Apple -> listOf("Dirty" to 0.62, "Compressed" to 0.23, "IOKit and graphics" to 0.15)
-                else -> listOf("Java heap" to 0.31, "Native heap" to 0.29, "Graphics" to 0.22, "Code" to 0.12, "Other" to 0.06)
-            }
-        return split.map { (label, share) -> SizePart(label, (total * share).toLong()) }
-    }
-
-    private fun headroom(total: Long): SizePart =
-        when (platform) {
-            ResourcePlatform.Apple -> SizePart("Available before limit", max(0, 2_048_000_000 - total))
-            else -> SizePart("Java heap limit", 268_435_456)
-        }
 
     private fun diskParts(): List<SizePart> =
         when (platform) {
