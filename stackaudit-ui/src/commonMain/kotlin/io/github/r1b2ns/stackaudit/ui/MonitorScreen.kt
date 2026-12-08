@@ -37,33 +37,25 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.r1b2ns.stackaudit.AuditEventSummary
 import io.github.r1b2ns.stackaudit.Category
+import io.github.r1b2ns.stackaudit.DiskUsage
+import io.github.r1b2ns.stackaudit.FrameStats
 import io.github.r1b2ns.stackaudit.ResourceSample
 import io.github.r1b2ns.stackaudit.StackAudit
-import kotlinx.coroutines.delay
-
-private const val TickMillis = 2_000L
 
 @Composable
 internal fun MonitorScreen() {
     val live by remember { StackAudit.resources }.collectAsState(emptyList())
+    val disk by remember { StackAudit.disk }.collectAsState(null)
+    val frames by StackAudit.frames.collectAsState()
     val events by remember { StackAudit.events(Category.Resource, limit = 50) }.collectAsState(emptyList())
-    val feed = remember { SimulatedResourceFeed(resourcePlatform, start = now(), interval = TickMillis) }
-    var simulated by remember { mutableStateOf(feed.snapshot()) }
     var paused by remember { mutableStateOf(false) }
     var frozen by remember { mutableStateOf<List<ResourceSample>?>(null) }
     var window by remember { mutableStateOf(ResourceWindow.FiveMinutes) }
-    LaunchedEffect(paused) {
-        frozen = if (paused) live else null
-        while (!paused) {
-            delay(TickMillis)
-            simulated = feed.next(now())
-        }
-    }
+    LaunchedEffect(Unit) { StackAudit.measureDisk() }
+    LaunchedEffect(paused) { frozen = if (paused) live else null }
     val all = frozen ?: live
     val latest = all.lastOrNull()
     val samples = if (latest == null) emptyList() else ResourceStats.window(all, window, latest.timestamp) { it.timestamp }
-    val simulatedLatest = simulated.latest ?: return
-    val simulatedSamples = ResourceStats.window(simulated.samples, window, simulatedLatest.timestamp) { it.timestamp }
     TabScreen(
         "Monitor",
         trailing = { BarText(if (paused) "Resume" else "Pause") { paused = !paused } },
@@ -81,15 +73,15 @@ internal fun MonitorScreen() {
                 MetricTile("Memory", ResourceStats.memory(latest?.memoryBytes), ResourceStats.memoryValues(samples), palette.purpleText, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MetricTile("App on Disk", Presentation.bytes(simulated.appDiskBytes), null, palette.orangeText, Modifier.weight(1f), simulated = true)
-                MetricTile("Battery", "${simulatedLatest.batteryLevel}%", simulatedSamples.map { it.batteryLevel.toDouble() }, palette.greenText, Modifier.weight(1f), simulated = true)
+                MetricTile("App on Disk", ResourceStats.memory(disk?.appBytes), null, palette.orangeText, Modifier.weight(1f))
+                MetricTile("Battery", latest?.power?.batteryLevel?.let { "$it%" } ?: "–", ResourceStats.batteryValues(samples), palette.greenText, Modifier.weight(1f))
             }
         }
         CpuSection(latest, samples)
         MemorySection(latest, samples)
-        DiskSection(simulated, simulatedSamples)
-        BatterySection(simulated, simulatedSamples, window)
-        simulated.frames?.let { FramesSection(it) }
+        DiskSection(disk, samples)
+        BatterySection(latest, samples, window)
+        frames?.let { FramesSection(it) }
         EventsSection(events)
     }
 }
@@ -99,11 +91,6 @@ private fun monitoringOffReason(): String? {
     if (!config.resources.enabled) return "Resource monitoring is turned off in the app's StackAudit configuration."
     if (resourcePlatform == ResourcePlatform.Jvm) return "Resource monitoring is not available on this platform."
     return null
-}
-
-@Composable
-private fun SimulatedTag() {
-    Tag("Simulated", Tone.Gray)
 }
 
 @Composable
@@ -160,54 +147,66 @@ private fun MemorySection(
 
 @Composable
 private fun DiskSection(
-    snapshot: SimulatedSnapshot,
-    samples: List<SimulatedSample>,
+    disk: DiskUsage?,
+    samples: List<ResourceSample>,
 ) {
-    val total = snapshot.appDiskBytes
+    val total = disk?.appBytes ?: 0
+    val read = ResourceStats.rate(samples) { it.diskReadBytes }
+    val written = ResourceStats.rate(samples) { it.diskWriteBytes }
     CardSection(
         title = "Disk",
-        footer = "Folder sizes will be measured every 5 minutes and when this tab opens.",
-        trailing = { SimulatedTag() },
+        footer = "Folder sizes are measured every 5 minutes and when this tab opens.${if (resourcePlatform == ResourcePlatform.Apple) " iOS has no public per-app disk I/O counter." else " Reads and writes come from /proc/self/io."}",
     ) {
-        snapshot.diskParts.forEachIndexed { index, part ->
-            if (index > 0) CardDivider()
-            ShareRow(part.label, Presentation.bytes(part.bytes), ResourceStats.share(part.bytes, total), palette.orangeText)
+        if (disk == null) {
+            Txt("Measuring…", Modifier.padding(16.dp), size = 15f, color = palette.secondary)
+        } else {
+            disk.folders.sortedByDescending { it.bytes }.forEachIndexed { index, part ->
+                if (index > 0) CardDivider()
+                ShareRow(part.name, Presentation.bytes(part.bytes), ResourceStats.share(part.bytes, total), palette.orangeText)
+            }
+            disk.freeBytes?.let {
+                CardDivider()
+                LabeledRow("Free on Device", Presentation.bytes(it))
+            }
         }
-        CardDivider()
-        LabeledRow("Free on Device", Presentation.bytes(snapshot.deviceFree))
-        CardDivider()
-        LabeledRow("Reading", ResourceStats.perSecond(ResourceStats.rate(samples) { it.diskReadBytes }))
-        CardDivider()
-        LabeledRow("Writing", ResourceStats.perSecond(ResourceStats.rate(samples) { it.diskWriteBytes }))
+        if (read != null || written != null) {
+            CardDivider()
+            LabeledRow("Reading", ResourceStats.perSecond(read))
+            CardDivider()
+            LabeledRow("Writing", ResourceStats.perSecond(written))
+        }
     }
 }
 
 @Composable
 private fun BatterySection(
-    snapshot: SimulatedSnapshot,
-    samples: List<SimulatedSample>,
+    latest: ResourceSample?,
+    samples: List<ResourceSample>,
     window: ResourceWindow,
 ) {
-    val latest = snapshot.latest ?: return
+    val power = latest?.power
     CardSection(
         title = "Battery",
         footer = "Neither Android nor iOS reports battery use per app. These values are for the whole device; compare them with CPU, network and disk above.",
-        trailing = { SimulatedTag() },
     ) {
-        LabeledRow("Level", "${latest.batteryLevel}%")
+        if (power == null) {
+            Txt("No battery reading yet.", Modifier.padding(16.dp), size = 15f, color = palette.secondary)
+            return@CardSection
+        }
+        LabeledRow("Level", power.batteryLevel?.let { "$it%" } ?: "Unknown")
         CardDivider()
-        LabeledRow("Drop in ${window.title}", "${ResourceStats.batteryDrop(samples)}%")
+        LabeledRow("Drop in ${window.title}", ResourceStats.batteryDrop(samples)?.let { "$it%" } ?: "–")
         CardDivider()
-        LabeledRow("State", snapshot.charge.title)
+        LabeledRow("State", ResourceStats.title(power.charge))
         CardDivider()
-        LabeledRow(if (snapshot.platform == ResourcePlatform.Apple) "Low Power Mode" else "Battery Saver", if (snapshot.lowPower) "On" else "Off")
+        LabeledRow(if (resourcePlatform == ResourcePlatform.Apple) "Low Power Mode" else "Battery Saver", if (power.lowPower) "On" else "Off")
         CardDivider()
         Row(
             Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 16.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Txt("Thermal State", Modifier.weight(1f), size = 17f)
-            Tag(snapshot.thermal.title, snapshot.thermal.tone)
+            Tag(ResourceStats.title(power.thermal), ResourceStats.thermalTone(power.thermal))
         }
     }
 }
@@ -216,8 +215,7 @@ private fun BatterySection(
 private fun FramesSection(frames: FrameStats) {
     CardSection(
         title = "Flutter Frames",
-        footer = "Shown only in Flutter apps. A frame is slow when build or raster takes longer than 16 ms.",
-        trailing = { SimulatedTag() },
+        footer = "A frame is slow when build or raster takes longer than the budget set in StackAuditOptions (16 ms by default).",
     ) {
         LabeledRow("Frames", frames.total.toString())
         CardDivider()
@@ -234,10 +232,10 @@ private fun EventsSection(events: List<AuditEventSummary>) {
     val navigator = LocalNavigator.current
     CardSection(
         title = "Events",
-        footer = if (resourcePlatform == ResourcePlatform.Apple) "Memory warnings from didReceiveMemoryWarning." else "Memory pressure from onTrimMemory and onLowMemory.",
+        footer = if (resourcePlatform == ResourcePlatform.Apple) "Memory warnings, thermal changes and MetricKit reports of crashes, hangs and exits." else "Memory pressure, thermal changes and previous exits from ApplicationExitInfo.",
     ) {
         if (events.isEmpty()) {
-            Txt("No memory pressure since StackAudit started.", Modifier.padding(16.dp), size = 15f, color = palette.secondary)
+            Txt("No resource events since StackAudit started.", Modifier.padding(16.dp), size = 15f, color = palette.secondary)
         }
         events.forEachIndexed { index, event ->
             if (index > 0) CardDivider()
@@ -265,7 +263,6 @@ private fun MetricTile(
     values: List<Double>?,
     color: Color,
     modifier: Modifier = Modifier,
-    simulated: Boolean = false,
 ) {
     Column(
         modifier
@@ -274,10 +271,7 @@ private fun MetricTile(
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Txt(title, Modifier.weight(1f, fill = false), size = 13f, color = palette.secondary, maxLines = 1)
-            if (simulated) SimulatedTag()
-        }
+        Txt(title, size = 13f, color = palette.secondary, maxLines = 1)
         Txt(value, size = 22f, weight = FontWeight.Bold, maxLines = 1)
         if (values != null && values.size > 1) {
             LineChart(values, color, Modifier.fillMaxWidth().height(28.dp), fill = false)

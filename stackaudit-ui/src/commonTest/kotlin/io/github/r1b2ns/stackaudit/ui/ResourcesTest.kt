@@ -2,27 +2,31 @@ package io.github.r1b2ns.stackaudit.ui
 
 import io.github.r1b2ns.stackaudit.AuditEventSummary
 import io.github.r1b2ns.stackaudit.Category
+import io.github.r1b2ns.stackaudit.ChargeState
+import io.github.r1b2ns.stackaudit.PowerState
 import io.github.r1b2ns.stackaudit.ResourceSample
+import io.github.r1b2ns.stackaudit.ThermalState
 import io.github.r1b2ns.stackaudit.ThreadUsage
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import kotlin.test.assertNull
 
 class ResourcesTest {
     private val base = 1_700_000_000_000
-
-    private fun simulated(
-        offset: Long,
-        read: Long = 0,
-        written: Long = 0,
-        battery: Int = 80,
-    ) = SimulatedSample(base + offset, read, written, battery)
 
     private fun live(
         offset: Long,
         cpu: Double? = 10.0,
         memory: Long? = 100_000_000,
-    ) = ResourceSample(base + offset, cpu, memory)
+        read: Long? = null,
+        battery: Int? = null,
+    ) = ResourceSample(
+        base + offset,
+        cpu,
+        memory,
+        diskReadBytes = read,
+        power = battery?.let { PowerState(it, ChargeState.Unplugged, false, ThermalState.Nominal) },
+    )
 
     @Test
     fun windowKeepsOnlyRecentItems() {
@@ -62,22 +66,20 @@ class ResourcesTest {
     }
 
     @Test
-    fun rateIsBytesPerSecondAcrossTheWindow() {
-        val samples = listOf(simulated(0, read = 1_000), simulated(10_000, read = 21_000))
+    fun diskRateUsesOnlySamplesWithCounters() {
+        val samples = listOf(live(0, read = 1_000), live(5_000), live(10_000, read = 21_000))
         assertEquals(2_000, ResourceStats.rate(samples) { it.diskReadBytes })
         assertEquals("2 KB/s", ResourceStats.perSecond(2_000))
+        assertNull(ResourceStats.rate(listOf(live(0), live(1_000))) { it.diskReadBytes })
+        assertEquals("–", ResourceStats.perSecond(null))
     }
 
     @Test
-    fun rateIsZeroWithoutEnoughSamples() {
-        assertEquals(0, ResourceStats.rate(listOf(simulated(0, read = 500))) { it.diskReadBytes })
-        assertEquals(0, ResourceStats.rate(listOf(simulated(0, read = 500), simulated(0, read = 900))) { it.diskReadBytes })
-    }
-
-    @Test
-    fun batteryDropIgnoresCharging() {
-        assertEquals(3, ResourceStats.batteryDrop(listOf(simulated(0, battery = 80), simulated(1_000, battery = 77))))
-        assertEquals(0, ResourceStats.batteryDrop(listOf(simulated(0, battery = 70), simulated(1_000, battery = 75))))
+    fun batteryDropIgnoresChargingAndMissingLevels() {
+        assertEquals(3, ResourceStats.batteryDrop(listOf(live(0, battery = 80), live(1, battery = null), live(2, battery = 77))))
+        assertEquals(0, ResourceStats.batteryDrop(listOf(live(0, battery = 70), live(1, battery = 75))))
+        assertNull(ResourceStats.batteryDrop(listOf(live(0, battery = 70))))
+        assertEquals(listOf(80.0, 77.0), ResourceStats.batteryValues(listOf(live(0, battery = 80), live(1), live(2, battery = 77))))
     }
 
     @Test
@@ -90,36 +92,21 @@ class ResourcesTest {
     }
 
     @Test
-    fun simulatedFeedFillsHistoryWithGrowingCounters() {
-        val snapshot = SimulatedResourceFeed(ResourcePlatform.Android, start = base, interval = 2_000).snapshot()
-        assertEquals(450, snapshot.samples.size)
-        assertTrue(snapshot.samples.zipWithNext().all { (a, b) -> b.diskReadBytes >= a.diskReadBytes })
-        assertTrue(snapshot.samples.all { it.batteryLevel in 0..100 })
-    }
-
-    @Test
-    fun simulatedFeedAdvancesAndCapsHistory() {
-        val feed = SimulatedResourceFeed(ResourcePlatform.Apple, start = base, interval = 2_000)
-        var snapshot = feed.snapshot()
-        repeat(10) { snapshot = feed.next(base + (it + 1) * 2_000L) }
-        assertEquals(base + 20_000, snapshot.latest?.timestamp)
-        assertTrue(snapshot.samples.size <= 451)
-    }
-
-    @Test
-    fun simulatedFeedUsesPlatformFolders() {
-        val apple = SimulatedResourceFeed(ResourcePlatform.Apple, start = base).snapshot()
-        val android = SimulatedResourceFeed(ResourcePlatform.Android, start = base).snapshot()
-        assertTrue(apple.diskParts.any { it.label == "Library/Caches" })
-        assertTrue(android.diskParts.any { it.label == "shared_prefs" })
-        assertEquals(apple.diskParts.sumOf { it.bytes }, apple.appDiskBytes)
-    }
-
-    @Test
-    fun pressureToneFollowsTheLevelInTheTitle() {
+    fun eventTonesFollowTheirSeverity() {
         assertEquals(Tone.Red, ResourceStats.pressureTone("Memory pressure (critical) at 240 MB"))
         assertEquals(Tone.Orange, ResourceStats.pressureTone("Memory pressure (low)"))
         assertEquals(Tone.Blue, ResourceStats.pressureTone("Memory pressure (moderate)"))
+        assertEquals(Tone.Red, ResourceStats.pressureTone("Thermal state critical from fair"))
+        assertEquals(Tone.Orange, ResourceStats.pressureTone("Previous run ended: anr"))
+    }
+
+    @Test
+    fun powerLabels() {
+        assertEquals(Tone.Green, ResourceStats.thermalTone(ThermalState.Nominal))
+        assertEquals(Tone.Red, ResourceStats.thermalTone(ThermalState.Serious))
+        assertEquals(Tone.Gray, ResourceStats.thermalTone(ThermalState.Unknown))
+        assertEquals("Unplugged", ResourceStats.title(ChargeState.Unplugged))
+        assertEquals("Fair", ResourceStats.title(ThermalState.Fair))
     }
 
     @Test
