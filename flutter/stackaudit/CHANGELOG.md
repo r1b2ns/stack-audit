@@ -1,3 +1,8 @@
+## 1.0.0
+
+- Uses StackAudit 1.0.0: the viewer has a Monitor tab with the app's CPU, memory, threads, disk, battery and thermal state. Memory pressure, thermal changes and how the previous run ended are kept in the log.
+- Frame timings from `SchedulerBinding.addTimingsCallback` are sent to the Monitor tab. Turn them off with `captureFrames: false`, or change the budget with `frameBudget`.
+
 ## 0.1.2
 
 - Uses StackAudit 0.4.3: on iOS, recorded URLSession requests keep the app's cookies and store the cookies they receive.

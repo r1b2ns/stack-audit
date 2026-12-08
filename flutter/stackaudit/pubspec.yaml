@@ -1,6 +1,6 @@
 name: stack_audit
 description: Debug inspector for Flutter apps. Records HTTP (http and Dio), analytics, feature flags and storage, with secrets masked on the device.
-version: 0.1.2
+version: 1.0.0
 repository: https://github.com/r1b2ns/stack-audit/tree/main/flutter/stackaudit
 issue_tracker: https://github.com/r1b2ns/stack-audit/issues
 topics:
