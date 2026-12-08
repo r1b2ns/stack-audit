@@ -48,6 +48,14 @@ public enum StackAuditChannel {
             return StackAudit.deviceId
         case "show":
             return StackAudit.show()
+        case "recordFrames":
+            StackAuditBridge.shared.recordFrames(
+                total: number(arguments, "total"),
+                slowBuild: number(arguments, "slowBuild"),
+                slowRaster: number(arguments, "slowRaster"),
+                worstMs: number(arguments, "worstMs")
+            )
+            return nil
         default:
             throw ChannelError.notImplemented(method)
         }
@@ -155,6 +163,10 @@ public enum StackAuditChannel {
     private static func text(_ arguments: [String: Any?], _ name: String) throws -> String {
         guard let value = arguments[name] as? String else { throw ChannelError.invalidArguments("\(name) is required") }
         return value
+    }
+
+    private static func number(_ arguments: [String: Any?], _ name: String) -> Int64 {
+        ((arguments[name] ?? nil) as? NSNumber)?.int64Value ?? 0
     }
 
     private static func strings(_ value: Any??) -> [String] {

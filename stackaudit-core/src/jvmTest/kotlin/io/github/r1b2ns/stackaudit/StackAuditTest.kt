@@ -236,6 +236,21 @@ class StackAuditTest {
         }
 
     @Test
+    fun frameBatchesAccumulateAndResetOnStart() =
+        runBlocking<Unit> {
+            StackAudit.recordFrames(FrameStats(10, 1, 0, 30))
+            assertEquals(null, StackAudit.frames.value)
+            start()
+            StackAudit.recordFrames(FrameStats(100, 2, 1, 40))
+            StackAudit.recordFrames(FrameStats(50, 1, 0, 25))
+            StackAudit.recordFrames(FrameStats(0, 0, 0, 999))
+            assertEquals(FrameStats(150, 3, 1, 40), StackAudit.frames.value)
+            StackAudit.stop()
+            start()
+            assertEquals(null, StackAudit.frames.value)
+        }
+
+    @Test
     fun showRespectsAccessMode() =
         runBlocking<Unit> {
             start { access = Access.Hidden }

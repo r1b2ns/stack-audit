@@ -1,4 +1,9 @@
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+
+import 'frames.dart';
+
+export 'frames.dart';
 
 enum SecretsMode { mask, show, showAfterHandshake }
 
@@ -21,6 +26,8 @@ class StackAuditOptions {
     this.maxStorage = 200 * 1024 * 1024,
     this.shakeToOpen = true,
     this.captureNativeNetwork = true,
+    this.captureFrames = true,
+    this.frameBudget = const Duration(milliseconds: 16),
   });
 
   final SecretsMode secrets;
@@ -36,6 +43,8 @@ class StackAuditOptions {
   final int maxStorage;
   final bool shakeToOpen;
   final bool captureNativeNetwork;
+  final bool captureFrames;
+  final Duration frameBudget;
 
   Map<String, Object?> toMap() => {
         'secrets': secrets.name,
@@ -109,6 +118,8 @@ class StackAudit {
 
   static StackAuditOptions? _options;
 
+  static TimingsCallback? _timings;
+
   static bool get isStarted => _options != null;
 
   static int get maxBodySize => _options?.maxBodySize ?? 0;
@@ -119,6 +130,22 @@ class StackAudit {
     }
     await channel.invokeMethod<void>('start', options.toMap());
     _options = options;
+    if (options.captureFrames) _watchFrames(options.frameBudget);
+  }
+
+  static void _watchFrames(Duration budget) {
+    if (_timings != null) return;
+    void callback(List<FrameTiming> timings) {
+      recordFrames(FrameSummary.of(timings, budget));
+    }
+
+    _timings = callback;
+    SchedulerBinding.instance.addTimingsCallback(callback);
+  }
+
+  static Future<void> recordFrames(FrameSummary summary) async {
+    if (!isStarted || summary.total == 0) return;
+    await channel.invokeMethod<void>('recordFrames', summary.toMap());
   }
 
   static Future<void> recordHttp(HttpRecord record) async {
@@ -189,5 +216,8 @@ class StackAudit {
 
   static void resetForTesting() {
     _options = null;
+    final timings = _timings;
+    if (timings != null) SchedulerBinding.instance.removeTimingsCallback(timings);
+    _timings = null;
   }
 }

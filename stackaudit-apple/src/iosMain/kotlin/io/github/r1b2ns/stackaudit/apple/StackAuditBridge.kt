@@ -236,6 +236,17 @@ public object StackAuditBridge {
     public val deviceId: String? get() = StackAudit.deviceId
 
     public fun show(): Boolean = StackAudit.show()
+
+    public fun recordFrames(
+        total: Long,
+        slowBuild: Long,
+        slowRaster: Long,
+        worstMs: Long,
+    ) {
+        StackAudit.recordFrames(io.github.r1b2ns.stackaudit.FrameStats(total, slowBuild, slowRaster, worstMs))
+    }
+
+    public fun frameTotal(): Long = StackAudit.frames.value?.total ?: 0
 }
 
 public interface DataCipher {

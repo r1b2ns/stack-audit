@@ -1,4 +1,5 @@
 import XCTest
+import StackAuditKit
 @testable import StackAudit
 
 final class ChannelTests: XCTestCase {
@@ -27,6 +28,13 @@ final class ChannelTests: XCTestCase {
     func testRejectsInvalidOptions() {
         XCTAssertThrowsError(try StackAuditChannel.configuration(from: ["access": "handshake"]))
         XCTAssertThrowsError(try StackAuditChannel.configuration(from: ["secrets": "loud"]))
+    }
+
+    func testAccumulatesFrameBatches() throws {
+        let before = StackAuditBridge.shared.frameTotal()
+        XCTAssertNil(try StackAuditChannel.handle(method: "recordFrames", arguments: ["total": 120, "slowBuild": 2, "slowRaster": 1, "worstMs": 40]))
+        XCTAssertNil(try StackAuditChannel.handle(method: "recordFrames", arguments: ["total": 30]))
+        XCTAssertEqual(StackAuditBridge.shared.frameTotal(), before + 150)
     }
 
     func testRecordsAndAnswersCalls() throws {

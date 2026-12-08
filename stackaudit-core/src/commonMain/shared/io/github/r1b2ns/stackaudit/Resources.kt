@@ -49,3 +49,13 @@ public data class DiskUsage(
 ) {
     val appBytes: Long get() = folders.sumOf { it.bytes }
 }
+
+public data class FrameStats(
+    val total: Long,
+    val slowBuild: Long,
+    val slowRaster: Long,
+    val worstMs: Long,
+) {
+    public operator fun plus(other: FrameStats): FrameStats =
+        FrameStats(total + other.total, slowBuild + other.slowBuild, slowRaster + other.slowRaster, maxOf(worstMs, other.worstMs))
+}

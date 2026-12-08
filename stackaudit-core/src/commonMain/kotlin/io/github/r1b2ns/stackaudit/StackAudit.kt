@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
 
@@ -57,6 +58,15 @@ public object StackAudit :
 
     @OptIn(ExperimentalCoroutinesApi::class)
     public val disk: Flow<DiskUsage?> = monitor.flatMapLatest { it?.disk ?: flowOf(null) }
+
+    private val frameState = MutableStateFlow<FrameStats?>(null)
+
+    public val frames: StateFlow<FrameStats?> = frameState.asStateFlow()
+
+    public fun recordFrames(batch: FrameStats) {
+        if (!isStarted || batch.total <= 0) return
+        frameState.update { (it ?: FrameStats(0, 0, 0, 0)) + batch }
+    }
 
     public suspend fun measureDisk(): DiskUsage? {
         val current = monitor.value ?: return null
@@ -118,6 +128,7 @@ public object StackAudit :
             platformLog("StackAudit: Secrets.Show is active in a release build. Secrets are stored in clear text.")
         }
         flags.attach(created.overrideStore)
+        frameState.value = null
         startMonitor(config.resources, probe, context, now)
         if (config.resources.enabled) pressureWatch = pressureWatcher { record(it, probe) }
         created.recordMeta(MetaKind.Started, "StackAudit started")

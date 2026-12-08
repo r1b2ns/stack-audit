@@ -2,6 +2,7 @@ package io.github.r1b2ns.stackaudit.channel
 
 import io.github.r1b2ns.stackaudit.Access
 import io.github.r1b2ns.stackaudit.FlagValue
+import io.github.r1b2ns.stackaudit.FrameStats
 import io.github.r1b2ns.stackaudit.HttpExchange
 import io.github.r1b2ns.stackaudit.HttpRecorder
 import io.github.r1b2ns.stackaudit.Secrets
@@ -34,6 +35,13 @@ class StackAuditChannelTest {
 
     private val recorder = Recorder()
     private val channel = StackAuditChannel(recorder, recorder) { 42L }
+
+    @Test
+    fun mapsAFrameBatchFromDart() {
+        assertEquals(FrameStats(120, 3, 1, 48), StackAuditChannel.frames(mapOf("total" to 120, "slowBuild" to 3, "slowRaster" to 1, "worstMs" to 48)))
+        assertEquals(FrameStats(0, 0, 0, 0), StackAuditChannel.frames(emptyMap()))
+        assertNull(channel.handle("recordFrames", mapOf("total" to 1)))
+    }
 
     @Test
     fun mapsAnHttpExchangeFromDart() {

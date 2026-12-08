@@ -2,6 +2,7 @@ package io.github.r1b2ns.stackaudit.channel
 
 import io.github.r1b2ns.stackaudit.Access
 import io.github.r1b2ns.stackaudit.FlagProvider
+import io.github.r1b2ns.stackaudit.FrameStats
 import io.github.r1b2ns.stackaudit.FlagValue
 import io.github.r1b2ns.stackaudit.HandshakeResult
 import io.github.r1b2ns.stackaudit.Header
@@ -42,6 +43,7 @@ public class StackAuditChannel(
             "handleLink" -> StackAudit.handleLink(text(args, "url"))
             "deviceId" -> StackAudit.deviceId
             "show" -> StackAudit.show()
+            "recordFrames" -> StackAudit.recordFrames(frames(args)).let { null }
             else -> throw UnsupportedOperationException(method)
         }
 
@@ -85,6 +87,14 @@ public class StackAuditChannel(
 
     public companion object {
         public const val NAME: String = "io.github.r1b2ns.stackaudit"
+
+        public fun frames(args: Map<String, Any?>): FrameStats =
+            FrameStats(
+                total = (args["total"] as Number?)?.toLong() ?: 0,
+                slowBuild = (args["slowBuild"] as Number?)?.toLong() ?: 0,
+                slowRaster = (args["slowRaster"] as Number?)?.toLong() ?: 0,
+                worstMs = (args["worstMs"] as Number?)?.toLong() ?: 0,
+            )
 
         public fun config(args: Map<String, Any?>): StackAuditConfig =
             StackAuditConfig.build {

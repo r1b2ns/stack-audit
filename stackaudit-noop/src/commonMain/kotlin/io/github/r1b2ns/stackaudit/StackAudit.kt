@@ -105,6 +105,12 @@ public object StackAudit :
 
     public suspend fun measureDisk(): DiskUsage? = null
 
+    public val frames: StateFlow<FrameStats?> = MutableStateFlow(null)
+
+    public fun recordFrames(batch: FrameStats) {
+        batch.hashCode()
+    }
+
     public fun setRecording(
         category: Category,
         enabled: Boolean,
