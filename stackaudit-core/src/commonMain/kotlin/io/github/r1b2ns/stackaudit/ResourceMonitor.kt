@@ -100,11 +100,13 @@ internal class ResourceMonitor(
                 after.mapNotNull { thread ->
                     val start = earlier[thread.id]?.cpuNanos ?: return@mapNotNull null
                     val percent = cpuPercent(thread.cpuNanos - start, elapsedMs, cores)
-                    if (percent > 0.0) ThreadUsage(thread.name.ifBlank { "thread ${thread.id}" }, percent) else null
-                }.sortedByDescending { it.cpuPercent }
-            if (busy.size <= TOP_THREADS + 1) return busy
-            val rest = busy.drop(TOP_THREADS).sumOf { it.cpuPercent }
-            return busy.take(TOP_THREADS) + ThreadUsage(OTHER_THREADS, rest)
+                    if (percent > 0.0) ThreadUsage(thread.name, percent) else null
+                }
+            val (unnamed, named) = busy.partition { it.name.isBlank() }
+            val ranked = named.sortedByDescending { it.cpuPercent }
+            val top = if (ranked.size <= TOP_THREADS + 1 && unnamed.isEmpty()) ranked else ranked.take(TOP_THREADS)
+            val rest = ranked.drop(top.size).sumOf { it.cpuPercent } + unnamed.sumOf { it.cpuPercent }
+            return if (rest > 0.0) top + ThreadUsage(OTHER_THREADS, rest) else top
         }
     }
 }

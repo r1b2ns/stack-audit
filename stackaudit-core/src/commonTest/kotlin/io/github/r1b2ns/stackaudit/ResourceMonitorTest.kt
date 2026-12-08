@@ -63,9 +63,18 @@ class ResourceMonitorTest {
     }
 
     @Test
-    fun idleThreadsAreDroppedAndBlankNamesGetAnId() {
-        val usage = ResourceMonitor.threadUsage(listOf(ThreadTime(1, "", 0), ThreadTime(2, "idle", 5)), listOf(ThreadTime(1, "", 10_000_000), ThreadTime(2, "idle", 5)), 1_000, 1)
-        assertEquals(listOf("thread 1"), usage.map { it.name })
+    fun idleThreadsAreDroppedAndUnnamedThreadsGoToOther() {
+        val before = listOf(ThreadTime(1, "", 0), ThreadTime(2, "idle", 5), ThreadTime(3, "main", 0), ThreadTime(4, "", 0))
+        val after = listOf(ThreadTime(1, "", 10_000_000), ThreadTime(2, "idle", 5), ThreadTime(3, "main", 50_000_000), ThreadTime(4, "", 20_000_000))
+        val usage = ResourceMonitor.threadUsage(before, after, 1_000, 1)
+        assertEquals(listOf("main", "Other"), usage.map { it.name })
+        assertEquals(3.0, usage.last().cpuPercent, 0.0001)
+    }
+
+    @Test
+    fun fewNamedThreadsAreListedWithoutOther() {
+        val usage = ResourceMonitor.threadUsage(listOf(ThreadTime(1, "a", 0)), listOf(ThreadTime(1, "a", 10_000_000)), 1_000, 1)
+        assertEquals(listOf("a"), usage.map { it.name })
     }
 
     @Test
