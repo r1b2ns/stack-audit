@@ -13,6 +13,7 @@ It is the Flutter plugin for [StackAudit](https://github.com/r1b2ns/stack-audit)
 - **HTTP:** `package:http` through `StackAuditHttpClient` and Dio through `StackAuditDioInterceptor`. On iOS, URLSession traffic from native code and plugins is recorded too.
 - **Secrets masked on the device:** `Authorization`, cookies, API keys, tokens and password fields are masked in headers, bodies and exports.
 - **Analytics events, feature flags and key-value storage**, in the same viewer.
+- **Resource monitor:** the Monitor tab shows the app's CPU, memory, threads, disk, battery and thermal state, plus frames over budget in the build and raster phases. Memory pressure and how the previous run ended are kept in the log.
 - **Nothing leaves the device.** No backend. Export to HAR or JSONL when you need to share a session.
 
 ## Install
@@ -86,6 +87,17 @@ await StackAudit.start(const StackAuditOptions(
 ```
 
 On iOS, `captureNativeNetwork` (default `true`) records URLSession traffic made by native code and plugins, and `shakeToOpen` turns shake to open on or off. Android ignores both.
+
+Frame timings come from `SchedulerBinding.addTimingsCallback` and are sent to the Monitor tab once per batch. Turn them off with `captureFrames: false`, or set the budget for your screen with `frameBudget` (16 ms by default, `Duration(microseconds: 8333)` for 120 Hz):
+
+```dart
+await StackAudit.start(const StackAuditOptions(
+  captureFrames: true,
+  frameBudget: Duration(milliseconds: 16),
+));
+```
+
+CPU, memory, disk and battery are read on the native side, sampled every 2 seconds while the app is in the foreground and kept in memory only.
 
 ## Keep it out of release builds
 

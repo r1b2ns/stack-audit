@@ -16,6 +16,9 @@ Only the sources you enable, and only while `StackAudit.start()` has been called
 | Database | SQL text, bound arguments, duration, rows affected, errors |
 | Analytics | Provider, event name, parameters and the tracking-plan result |
 | Feature flags | Key, default, remote and override values, and who changed them |
+| Resources | Memory pressure, thermal state changes and how the previous run ended, with the memory in use at that moment |
+
+The Monitor tab also samples the app's CPU, memory, threads, disk use, battery level and thermal state. These samples stay in memory for 15 minutes and are never written to disk. Battery values are read from the system for the whole device, and on iOS battery monitoring is turned on only while StackAudit runs if the app had it off.
 
 StackAudit also stores a random device id (a UUID created on first start, never derived from hardware identifiers), handshake nonces, and flag overrides.
 
