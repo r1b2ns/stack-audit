@@ -35,7 +35,7 @@ On iOS, that one call also captures URLSession traffic with no extra code. On An
 ## Why StackAudit
 
 - **One tool for every platform.** The same viewer and the same API in KMP, Android, iOS and Flutter. No more one inspector per platform.
-- **More than HTTP.** WebSocket, SharedPreferences and UserDefaults, SQLDelight, Room and SQLite, analytics events checked against a tracking plan, and feature flags with local overrides.
+- **More than HTTP.** WebSocket, SharedPreferences and UserDefaults, SQLDelight, Room and SQLite, analytics events checked against a tracking plan, feature flags with local overrides, and the app's CPU, memory, disk and battery.
 - **Safe by default.** Secrets are masked before they are written. The viewer can require a short-lived, single-use Ed25519-signed token, so it can stay in QA builds.
 - **Clean release builds.** No-op artifacts keep the same API and do nothing, so release builds carry no capture code.
 - **Nothing leaves the device.** No backend. Export to HAR or JSONL when you need to share a session.
@@ -50,6 +50,12 @@ On iOS, that one call also captures URLSession traffic with no extra code. On An
 | SQL | Room, SQLDelight | SQLite | SQLDelight | |
 | Analytics events | ✓ | ✓ | ✓ | ✓ |
 | Feature flags | ✓ | ✓ | ✓ | ✓ |
+| CPU, memory and threads | `/proc/self` | Mach task info | ✓ | ✓ (native side) |
+| Disk | App folders, free space, reads and writes | App folders, free space | ✓ | ✓ (native side) |
+| Battery and thermal state | ✓ | ✓ | ✓ | ✓ (native side) |
+| Memory pressure | `onTrimMemory` | Memory warnings | ✓ | ✓ (native side) |
+| How the previous run ended | ApplicationExitInfo (Android 11+) | MetricKit | ✓ | ✓ (native side) |
+| Frame timings | | | | ✓ |
 
 ## How it compares
 
@@ -59,7 +65,7 @@ On iOS, that one call also captures URLSession traffic with no extra code. On An
 | Pulse | Apple platforms | Network (URLSession) and logs |
 | netfox | iOS | HTTP |
 | Wormholy | iOS | HTTP |
-| **StackAudit** | **KMP, Android, iOS, Flutter** | **HTTP, WebSocket, storage, SQL, analytics, feature flags** |
+| **StackAudit** | **KMP, Android, iOS, Flutter** | **HTTP, WebSocket, storage, SQL, analytics, feature flags, resource use** |
 
 ## Installation
 
@@ -408,6 +414,39 @@ let newCheckout = flags.bool("new_checkout", default: false)
 
 Events are checked against the tracking plan, and flags can be overridden on the device from the viewer. See **[Analytics and feature flags](docs/analytics-and-flags.md)** for the full setup on Android, KMP, iOS and Flutter, the tracking plan format and how flag values are resolved.
 
+### Resource monitor
+
+The **Monitor** tab shows how much the app is using while it runs. There is nothing to call: it starts with `StackAudit.start`.
+
+- **CPU**: share of all cores used by the app, with the busiest threads by name.
+- **Memory**: resident memory on Android, the physical footprint on iOS (the number iOS uses to end apps).
+- **Disk**: size of each app folder, free space on the device and, on Android, bytes read and written. Folder sizes are measured every 5 minutes and when the tab opens.
+- **Battery**: level, charge state, battery saver or Low Power Mode, and thermal state. Neither platform reports battery use per app, so these are device values to compare with the app's CPU, network and disk.
+- **Frames** (Flutter): frames over budget in the build and raster phases, and the slowest frame.
+
+Samples are taken every 2 seconds, kept in memory for 15 minutes and never written to disk. Sampling pauses while the app is in the background.
+
+Some moments are written to the log as **Resource** events, so they stay after the app closes and appear in exports:
+
+- memory pressure (`onTrimMemory` and `onLowMemory` on Android, memory warnings on iOS), with the memory in use at that moment;
+- thermal state changes;
+- how the previous run ended: the ApplicationExitInfo reason on Android 11 and later (low memory, crash, ANR, killed by the user and so on), and MetricKit crash, hang, CPU and disk-write reports and exit counts on iOS. MetricKit delivers its reports at most once a day.
+
+From Kotlin, read the same data with the `StackAudit.resources`, `StackAudit.disk` and `StackAudit.frames` flows, and call `StackAudit.measureDisk()` to measure the folders now. On iOS and Flutter the monitor runs with the defaults. From Kotlin, change it with `resources`:
+
+```kotlin
+StackAudit.start {
+    resources = ResourceMonitoring(
+        interval = 5.seconds,
+        history = 30.minutes,
+        pauseInBackground = true,
+        diskInterval = 10.minutes,
+    )
+}
+```
+
+Set `resources = ResourceMonitoring(enabled = false)` to turn off sampling, memory pressure and previous exits. To keep the samples but leave the events out of the log, turn off the **Resource** category. In Flutter, frame timings come from `SchedulerBinding.addTimingsCallback`. Turn them off with `captureFrames: false`, or change the budget with `frameBudget` (16 ms by default, or 8 ms for 120 Hz screens).
+
 ## Configuration
 
 ```kotlin
@@ -460,6 +499,8 @@ The Swift `start` stops the app with a message if the configuration is invalid. 
 | Largest body or frame stored | `maxBodySize` | `maxBodySize` | `maxBodySize` | 1 MB |
 | Store size before the oldest events go | `maxStorage` | `maxStorage` | `maxStorage` | 200 MB |
 | Categories recorded | `categories` | | | all |
+| Resource sampling | `resources` (`ResourceMonitoring`) | | | every 2 s, 15 min kept |
+| Flutter frame timings | | | `captureFrames`, `frameBudget` | on, 16 ms |
 | Events buffered before writing | `queueCapacity` | | | 1000 |
 | Automatic URLSession and WebSocket hooks | | `network` (`.automatic`, `.manual`) | `captureNativeNetwork` (iOS only) | on |
 | Shake to open | `StackAuditUi.shakeToOpen` (Android) | `shakeToOpen` | `shakeToOpen` (iOS only) | on |
