@@ -149,6 +149,23 @@ internal object Icons {
             }
         }
 
+    val Gauge =
+        icon("gauge") {
+            stroke(1.9f) {
+                moveTo(3f, 17f)
+                arcToRelative(9f, 9f, 0f, true, true, 18f, 0f)
+                moveTo(12f, 17f)
+                lineTo(16.5f, 10.5f)
+                moveTo(6.5f, 17f)
+                lineTo(4.5f, 17f)
+                moveTo(19.5f, 17f)
+                lineTo(17.5f, 17f)
+                moveTo(12f, 8f)
+                lineTo(12f, 10f)
+            }
+            solid { circle(12f, 17f, 1.6f) }
+        }
+
     val Gear =
         icon("gear") {
             stroke(1.8f) {

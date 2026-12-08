@@ -42,6 +42,7 @@ public object StackAuditUi {
                 Tab.Requests -> "list.bullet"
                 Tab.Storage -> "internaldrive"
                 Tab.Flags -> "flag"
+                Tab.Monitor -> "speedometer"
                 Tab.Settings -> "gearshape"
             }
 
@@ -51,6 +52,7 @@ public object StackAuditUi {
                 Tab.Requests -> "list.bullet"
                 Tab.Storage -> "internaldrive.fill"
                 Tab.Flags -> "flag.fill"
+                Tab.Monitor -> "speedometer"
                 Tab.Settings -> "gearshape.fill"
             }
 

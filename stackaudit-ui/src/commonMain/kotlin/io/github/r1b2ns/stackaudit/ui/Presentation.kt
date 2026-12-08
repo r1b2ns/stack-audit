@@ -26,6 +26,7 @@ internal enum class Tab(val title: String) {
     Requests("Requests"),
     Storage("Storage"),
     Flags("Flags"),
+    Monitor("Monitor"),
     Settings("Settings"),
 }
 

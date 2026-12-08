@@ -45,7 +45,7 @@ import io.github.r1b2ns.stackaudit.Scope
 import io.github.r1b2ns.stackaudit.StackAudit
 
 @Composable
-private fun TabScreen(
+internal fun TabScreen(
     title: String,
     trailing: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
     search: (@Composable () -> Unit)? = null,

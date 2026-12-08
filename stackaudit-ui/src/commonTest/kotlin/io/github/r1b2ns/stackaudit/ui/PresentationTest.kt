@@ -190,8 +190,8 @@ class PresentationTest {
     }
 
     @Test
-    fun tabsAreRequestsStorageFlagsAndSettings() {
-        assertEquals(listOf("Requests", "Storage", "Flags", "Settings"), Tab.entries.map { it.title })
+    fun tabsAreRequestsStorageFlagsMonitorAndSettings() {
+        assertEquals(listOf("Requests", "Storage", "Flags", "Monitor", "Settings"), Tab.entries.map { it.title })
     }
 
     @Test

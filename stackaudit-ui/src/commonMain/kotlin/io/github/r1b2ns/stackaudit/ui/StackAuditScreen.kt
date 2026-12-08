@@ -273,6 +273,7 @@ private fun TabsScreen(navigator: AuditNavigator) {
                 Tab.Requests -> AuditListScreen()
                 Tab.Storage -> StorageScreen()
                 Tab.Flags -> FlagsScreen()
+                Tab.Monitor -> MonitorScreen()
                 Tab.Settings -> SettingsScreen()
             }
         }
@@ -287,6 +288,7 @@ private fun tabIcon(tab: Tab): ImageVector =
         Tab.Requests -> Icons.List
         Tab.Storage -> Icons.Drive
         Tab.Flags -> Icons.Flag
+        Tab.Monitor -> Icons.Gauge
         Tab.Settings -> Icons.Gear
     }
 
