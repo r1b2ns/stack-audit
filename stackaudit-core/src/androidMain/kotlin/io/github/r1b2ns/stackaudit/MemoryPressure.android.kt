@@ -18,9 +18,9 @@ internal class TrimCallbacks(
     override fun onConfigurationChanged(newConfig: Configuration) {}
 }
 
-internal actual fun watchMemoryPressure(onPressure: (PressureSignal) -> Unit): PressureWatch? {
+internal actual fun watchMemoryPressure(onPressure: (PressureSignal) -> Unit): Watch? {
     val context = StackAuditAndroid.context ?: return null
     val callbacks = TrimCallbacks(onPressure)
     context.registerComponentCallbacks(callbacks)
-    return PressureWatch { context.unregisterComponentCallbacks(callbacks) }
+    return Watch { context.unregisterComponentCallbacks(callbacks) }
 }

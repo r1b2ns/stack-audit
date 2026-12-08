@@ -76,9 +76,9 @@ class StackAuditTest {
         var emit: ((PressureSignal) -> Unit)? = null
         var stopped = false
 
-        fun watch(onPressure: (PressureSignal) -> Unit): PressureWatch {
+        fun watch(onPressure: (PressureSignal) -> Unit): Watch {
             emit = onPressure
-            return PressureWatch { stopped = true }
+            return Watch { stopped = true }
         }
     }
 
@@ -140,6 +140,48 @@ class StackAuditTest {
                 assertEquals(null, watcher.emit)
             } finally {
                 StackAudit.pressureWatcher = original
+            }
+        }
+
+    @Test
+    fun samplingStartsOnlyOnceTheAppIsInTheForeground() =
+        runBlocking<Unit> {
+            var emit: ((Boolean) -> Unit)? = null
+            var stopped = false
+            val original = StackAudit.foregroundWatcher
+            StackAudit.foregroundWatcher = { onChange ->
+                emit = onChange
+                ForegroundState(false, Watch { stopped = true })
+            }
+            try {
+                val probe = CountingProbe()
+                startWithProbe(probe)
+                kotlinx.coroutines.delay(300)
+                assertEquals(0, probe.reads)
+                emit?.invoke(true)
+                StackAudit.resources.first { it.isNotEmpty() }
+                StackAudit.stop()
+                assertTrue(stopped)
+            } finally {
+                StackAudit.foregroundWatcher = original
+            }
+        }
+
+    @Test
+    fun backgroundPauseCanBeTurnedOff() =
+        runBlocking<Unit> {
+            var asked = false
+            val original = StackAudit.foregroundWatcher
+            StackAudit.foregroundWatcher = {
+                asked = true
+                ForegroundState(false, Watch {})
+            }
+            try {
+                startWithProbe(CountingProbe()) { resources = ResourceMonitoring(pauseInBackground = false) }
+                StackAudit.resources.first { it.isNotEmpty() }
+                assertFalse(asked)
+            } finally {
+                StackAudit.foregroundWatcher = original
             }
         }
 

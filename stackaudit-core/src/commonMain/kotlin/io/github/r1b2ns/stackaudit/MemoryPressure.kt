@@ -5,11 +5,11 @@ internal class PressureSignal(
     val signal: String,
 )
 
-internal fun interface PressureWatch {
+internal fun interface Watch {
     fun stop()
 }
 
-internal expect fun watchMemoryPressure(onPressure: (PressureSignal) -> Unit): PressureWatch?
+internal expect fun watchMemoryPressure(onPressure: (PressureSignal) -> Unit): Watch?
 
 internal object TrimLevels {
     fun signal(level: Int): PressureSignal? =

@@ -6,6 +6,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -63,9 +64,16 @@ internal class ResourceMonitor(
         return sample
     }
 
-    fun start(scope: CoroutineScope): Job =
+    fun start(
+        scope: CoroutineScope,
+        active: StateFlow<Boolean> = MutableStateFlow(true),
+    ): Job =
         scope.launch {
             while (isActive) {
+                if (!active.value) {
+                    active.first { it }
+                    previous = null
+                }
                 try {
                     sample()
                 } catch (error: Throwable) {

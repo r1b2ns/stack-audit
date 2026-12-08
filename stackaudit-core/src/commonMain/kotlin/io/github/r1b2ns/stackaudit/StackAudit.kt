@@ -44,7 +44,10 @@ public object StackAudit :
 
     private val monitor = MutableStateFlow<ResourceMonitor?>(null)
     private var monitorScope: CoroutineScope? = null
-    private var pressureWatch: PressureWatch? = null
+    private var pressureWatch: Watch? = null
+    private var foregroundWatch: Watch? = null
+
+    internal var foregroundWatcher: ((Boolean) -> Unit) -> ForegroundState? = ::watchForeground
 
     @OptIn(ExperimentalCoroutinesApi::class)
     public val resources: Flow<List<ResourceSample>> = monitor.flatMapLatest { it?.samples ?: flowOf(emptyList()) }
@@ -128,12 +131,20 @@ public object StackAudit :
         if (!settings.enabled || probe == null) return
         val scope = CoroutineScope(SupervisorJob() + context)
         val created = ResourceMonitor(probe, settings, now)
-        created.start(scope)
+        val active = MutableStateFlow(true)
+        if (settings.pauseInBackground) {
+            val state = foregroundWatcher { active.value = it }
+            if (state != null) {
+                active.value = state.foreground
+                foregroundWatch = state.watch
+            }
+        }
+        created.start(scope, active)
         monitorScope = scope
         monitor.value = created
     }
 
-    internal var pressureWatcher: ((PressureSignal) -> Unit) -> PressureWatch? = ::watchMemoryPressure
+    internal var pressureWatcher: ((PressureSignal) -> Unit) -> Watch? = ::watchMemoryPressure
 
     internal fun record(
         signal: PressureSignal,
@@ -147,6 +158,8 @@ public object StackAudit :
     private fun stopMonitor() {
         pressureWatch?.stop()
         pressureWatch = null
+        foregroundWatch?.stop()
+        foregroundWatch = null
         monitorScope?.cancel()
         monitorScope = null
         monitor.value = null

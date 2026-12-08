@@ -8,6 +8,7 @@ public class ResourceMonitoring(
     public val enabled: Boolean = true,
     public val interval: Duration = 2.seconds,
     public val history: Duration = 15.minutes,
+    public val pauseInBackground: Boolean = true,
 )
 
 public data class ThreadUsage(
