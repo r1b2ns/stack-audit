@@ -25,6 +25,15 @@ class MachResourceProbeTest {
     }
 
     @Test
+    fun measuresSandboxFoldersAndFreeSpace() {
+        val disk = MachResourceProbe().disk()
+        assertTrue(disk.folders.map { it.name }.containsAll(listOf("Documents", "Library/Caches", "tmp")))
+        assertTrue(disk.folders.all { it.bytes >= 0 })
+        assertTrue(assertNotNull(disk.freeBytes) > 0)
+        assertTrue(assertNotNull(disk.totalBytes) >= disk.freeBytes!!)
+    }
+
+    @Test
     fun repeatedReadsDoNotLeakThreadPorts() {
         val probe = MachResourceProbe()
         repeat(500) { probe.read() }

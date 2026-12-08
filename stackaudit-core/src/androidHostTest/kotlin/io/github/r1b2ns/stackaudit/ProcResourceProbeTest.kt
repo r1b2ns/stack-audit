@@ -48,6 +48,39 @@ class ProcResourceProbeTest {
     }
 
     @Test
+    fun readsIoCounters() {
+        write("io", "rchar: 1\nwchar: 2\nread_bytes: 4096\nwrite_bytes: 12288\n")
+        val reading = probe().read()
+        assertEquals(4096L, reading.diskReadBytes)
+        assertEquals(12288L, reading.diskWriteBytes)
+    }
+
+    @Test
+    fun measuresFoldersAndSpace() {
+        val app = Files.createTempDirectory("app").toFile()
+        try {
+            File(app, "cache/a").apply { parentFile.mkdirs() }.writeBytes(ByteArray(300))
+            File(app, "cache/nested/b").apply { parentFile.mkdirs() }.writeBytes(ByteArray(200))
+            File(app, "files/c").apply { parentFile.mkdirs() }.writeBytes(ByteArray(50))
+            val probe =
+                ProcResourceProbe(
+                    proc,
+                    100,
+                    4096,
+                    8,
+                    folders = listOf("cache" to File(app, "cache"), "files" to File(app, "files"), "missing" to File(app, "missing")),
+                    space = { 1_000L to 9_000L },
+                )
+            val disk = probe.disk()
+            assertEquals(listOf(FolderSize("cache", 500), FolderSize("files", 50), FolderSize("missing", 0)), disk.folders)
+            assertEquals(1_000L, disk.freeBytes)
+            assertEquals(9_000L, disk.totalBytes)
+        } finally {
+            app.deleteRecursively()
+        }
+    }
+
+    @Test
     fun missingFilesGiveNullsInsteadOfFailing() {
         val reading = probe().read()
         assertNull(reading.cpuNanos)

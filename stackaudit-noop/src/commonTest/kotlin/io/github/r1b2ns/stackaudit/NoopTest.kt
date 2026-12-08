@@ -3,6 +3,7 @@ package io.github.r1b2ns.stackaudit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -22,6 +23,8 @@ class NoopTest {
             assertTrue(StackAudit.events().first().isEmpty())
             assertTrue(StackAudit.verify().valid)
             assertTrue(StackAudit.resources.first().isEmpty())
+            assertEquals(null, StackAudit.disk.first())
+            assertEquals(null, StackAudit.measureDisk())
         }
 
     @Test

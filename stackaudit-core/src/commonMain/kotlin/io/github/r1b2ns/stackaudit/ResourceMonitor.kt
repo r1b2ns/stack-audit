@@ -20,12 +20,22 @@ internal class ProbeReading(
     val cpuNanos: Long?,
     val memoryBytes: Long?,
     val threads: List<ThreadTime> = emptyList(),
+    val diskReadBytes: Long? = null,
+    val diskWriteBytes: Long? = null,
+)
+
+internal class DiskReading(
+    val folders: List<FolderSize>,
+    val freeBytes: Long?,
+    val totalBytes: Long?,
 )
 
 internal interface ResourceProbe {
     val cores: Int
 
     fun read(): ProbeReading
+
+    fun disk(): DiskReading? = null
 }
 
 internal expect fun platformResourceProbe(): ResourceProbe?
@@ -36,11 +46,27 @@ internal class ResourceMonitor(
     private val now: () -> Long,
 ) {
     private val state = MutableStateFlow<List<ResourceSample>>(emptyList())
+    private val diskState = MutableStateFlow<DiskUsage?>(null)
+    private var diskAt: Long? = null
     private val capacity = (settings.history / settings.interval).toInt().coerceAtLeast(1) + 1
     private var previous: ProbeReading? = null
     private var previousAt = 0L
 
     val samples: StateFlow<List<ResourceSample>> = state.asStateFlow()
+
+    val disk: StateFlow<DiskUsage?> = diskState.asStateFlow()
+
+    fun measureDisk(): DiskUsage? {
+        val reading = probe.disk() ?: return null
+        val at = now()
+        diskAt = at
+        return DiskUsage(at, reading.folders, reading.freeBytes, reading.totalBytes).also { diskState.value = it }
+    }
+
+    private fun diskDue(): Boolean {
+        val last = diskAt ?: return true
+        return now() - last >= settings.diskInterval.inWholeMilliseconds
+    }
 
     fun sample(): ResourceSample {
         val reading = probe.read()
@@ -59,7 +85,7 @@ internal class ResourceMonitor(
         val threads = if (last == null || elapsed <= 0) emptyList() else threadUsage(last.threads, reading.threads, elapsed, cores)
         previous = reading
         previousAt = at
-        val sample = ResourceSample(at, cpu, reading.memoryBytes, threads)
+        val sample = ResourceSample(at, cpu, reading.memoryBytes, threads, reading.diskReadBytes, reading.diskWriteBytes)
         state.value = (state.value + sample).takeLast(capacity)
         return sample
     }
@@ -76,6 +102,7 @@ internal class ResourceMonitor(
                 }
                 try {
                     sample()
+                    if (diskDue()) measureDisk()
                 } catch (error: Throwable) {
                     platformLog("StackAudit: resource sample failed: ${error.message}")
                 }
@@ -134,6 +161,18 @@ internal object ProcStat {
         val user = fields.getOrNull(UTIME)?.toLongOrNull() ?: return null
         val system = fields.getOrNull(STIME)?.toLongOrNull() ?: return null
         return user + system
+    }
+
+    fun io(text: String): Pair<Long, Long>? {
+        val values =
+            text.lineSequence().mapNotNull { line ->
+                val key = line.substringBefore(':').trim()
+                val value = line.substringAfter(':', "").trim().toLongOrNull() ?: return@mapNotNull null
+                key to value
+            }.toMap()
+        val read = values["read_bytes"] ?: return null
+        val written = values["write_bytes"] ?: return null
+        return read to written
     }
 
     fun residentPages(statm: String): Long? =

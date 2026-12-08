@@ -9,6 +9,7 @@ public class ResourceMonitoring(
     public val interval: Duration = 2.seconds,
     public val history: Duration = 15.minutes,
     public val pauseInBackground: Boolean = true,
+    public val diskInterval: Duration = 5.minutes,
 )
 
 public data class ThreadUsage(
@@ -21,4 +22,20 @@ public data class ResourceSample(
     val cpuPercent: Double?,
     val memoryBytes: Long?,
     val threads: List<ThreadUsage> = emptyList(),
+    val diskReadBytes: Long? = null,
+    val diskWriteBytes: Long? = null,
 )
+
+public data class FolderSize(
+    val name: String,
+    val bytes: Long,
+)
+
+public data class DiskUsage(
+    val timestamp: Long,
+    val folders: List<FolderSize>,
+    val freeBytes: Long?,
+    val totalBytes: Long?,
+) {
+    val appBytes: Long get() = folders.sumOf { it.bytes }
+}

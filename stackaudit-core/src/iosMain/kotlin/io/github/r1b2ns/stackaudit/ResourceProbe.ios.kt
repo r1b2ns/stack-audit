@@ -12,6 +12,14 @@ import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.sizeOf
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.value
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSFileSize
+import platform.Foundation.NSFileSystemFreeSize
+import platform.Foundation.NSFileSystemSize
+import platform.Foundation.NSFileType
+import platform.Foundation.NSFileTypeRegular
+import platform.Foundation.NSHomeDirectory
+import platform.Foundation.NSNumber
 import platform.Foundation.NSProcessInfo
 import platform.darwin.KERN_SUCCESS
 import platform.darwin.TASK_VM_INFO
@@ -39,6 +47,26 @@ internal class MachResourceProbe : ResourceProbe {
     override val cores: Int = NSProcessInfo.processInfo.activeProcessorCount.toInt().coerceAtLeast(1)
 
     override fun read(): ProbeReading = ProbeReading(cpuNanos(), footprint(), threads())
+
+    override fun disk(): DiskReading {
+        val home = NSHomeDirectory()
+        val folders = FOLDERS.map { name -> FolderSize(name, size("$home/$name")) }
+        val attributes = NSFileManager.defaultManager.attributesOfFileSystemForPath(home, null)
+        val free = (attributes?.get(NSFileSystemFreeSize) as? NSNumber)?.longLongValue
+        val total = (attributes?.get(NSFileSystemSize) as? NSNumber)?.longLongValue
+        return DiskReading(folders, free, total)
+    }
+
+    private fun size(path: String): Long {
+        val enumerator = NSFileManager.defaultManager.enumeratorAtPath(path) ?: return 0
+        var total = 0L
+        while (enumerator.nextObject() != null) {
+            val attributes = enumerator.fileAttributes ?: continue
+            if (attributes[NSFileType] != NSFileTypeRegular) continue
+            total += (attributes[NSFileSize] as? NSNumber)?.longLongValue ?: 0
+        }
+        return total
+    }
 
     private fun footprint(): Long? =
         memScoped {
@@ -93,6 +121,7 @@ internal class MachResourceProbe : ResourceProbe {
 
     private companion object {
         const val NAME_SIZE = 64
+        val FOLDERS = listOf("Documents", "Library/Caches", "Library/Application Support", "Library/Preferences", "tmp")
     }
 }
 

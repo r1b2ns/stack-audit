@@ -101,6 +101,10 @@ public object StackAudit :
 
     public val resources: Flow<List<ResourceSample>> = flowOf(emptyList())
 
+    public val disk: Flow<DiskUsage?> = flowOf(null)
+
+    public suspend fun measureDisk(): DiskUsage? = null
+
     public fun setRecording(
         category: Category,
         enabled: Boolean,

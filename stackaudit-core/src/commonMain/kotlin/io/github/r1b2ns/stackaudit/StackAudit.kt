@@ -7,6 +7,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +45,7 @@ public object StackAudit :
 
     private val monitor = MutableStateFlow<ResourceMonitor?>(null)
     private var monitorScope: CoroutineScope? = null
+    private var monitorContext: CoroutineContext? = null
     private var pressureWatch: Watch? = null
     private var foregroundWatch: Watch? = null
 
@@ -51,6 +53,15 @@ public object StackAudit :
 
     @OptIn(ExperimentalCoroutinesApi::class)
     public val resources: Flow<List<ResourceSample>> = monitor.flatMapLatest { it?.samples ?: flowOf(emptyList()) }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    public val disk: Flow<DiskUsage?> = monitor.flatMapLatest { it?.disk ?: flowOf(null) }
+
+    public suspend fun measureDisk(): DiskUsage? {
+        val current = monitor.value ?: return null
+        val context = monitorContext ?: return null
+        return withContext(context) { runCatching { current.measureDisk() }.getOrNull() }
+    }
 
     public val deviceId: String? get() = engine.value?.deviceId
 
@@ -141,6 +152,7 @@ public object StackAudit :
         }
         created.start(scope, active)
         monitorScope = scope
+        monitorContext = context
         monitor.value = created
     }
 
@@ -162,6 +174,7 @@ public object StackAudit :
         foregroundWatch = null
         monitorScope?.cancel()
         monitorScope = null
+        monitorContext = null
         monitor.value = null
     }
 

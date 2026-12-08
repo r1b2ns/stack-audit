@@ -186,6 +186,25 @@ class StackAuditTest {
         }
 
     @Test
+    fun diskIsMeasuredOnStartAndOnDemand() =
+        runBlocking<Unit> {
+            var walks = 0
+            val probe =
+                object : ResourceProbe {
+                    override val cores: Int = 1
+
+                    override fun read(): ProbeReading = ProbeReading(null, 1)
+
+                    override fun disk(): DiskReading = DiskReading(listOf(FolderSize("cache", (++walks).toLong())), 10, 20)
+                }
+            assertEquals(null, StackAudit.measureDisk())
+            startWithProbe(probe)
+            assertEquals(1L, StackAudit.disk.first { it != null }?.appBytes)
+            assertEquals(2L, StackAudit.measureDisk()?.appBytes)
+            assertEquals(2L, StackAudit.disk.first()?.appBytes)
+        }
+
+    @Test
     fun showRespectsAccessMode() =
         runBlocking<Unit> {
             start { access = Access.Hidden }

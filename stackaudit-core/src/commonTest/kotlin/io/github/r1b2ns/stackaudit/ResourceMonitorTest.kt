@@ -104,6 +104,43 @@ class ResourceMonitorTest {
     }
 
     @Test
+    fun parsesProcIo() {
+        val io = "rchar: 900\nwchar: 100\nsyscr: 3\nsyscw: 2\nread_bytes: 4096\nwrite_bytes: 8192\ncancelled_write_bytes: 0\n"
+        assertEquals(4096L to 8192L, ProcStat.io(io))
+        assertNull(ProcStat.io("rchar: 1"))
+    }
+
+    @Test
+    fun samplesCarryDiskCounters() {
+        val sample = monitor(1, ProbeReading(null, 1, diskReadBytes = 10, diskWriteBytes = 20)).sample()
+        assertEquals(10L, sample.diskReadBytes)
+        assertEquals(20L, sample.diskWriteBytes)
+    }
+
+    @Test
+    fun diskIsMeasuredWithTheMonitorClock() {
+        val probe =
+            object : ResourceProbe {
+                override val cores: Int = 1
+
+                override fun read(): ProbeReading = ProbeReading(null, null)
+
+                override fun disk(): DiskReading = DiskReading(listOf(FolderSize("cache", 30), FolderSize("files", 12)), 1_000, 5_000)
+            }
+        val subject = ResourceMonitor(probe, ResourceMonitoring()) { clock }
+        assertNull(subject.disk.value)
+        val usage = subject.measureDisk()
+        assertEquals(DiskUsage(clock, listOf(FolderSize("cache", 30), FolderSize("files", 12)), 1_000, 5_000), usage)
+        assertEquals(42L, usage?.appBytes)
+        assertEquals(usage, subject.disk.value)
+    }
+
+    @Test
+    fun probesWithoutDiskSupportGiveNull() {
+        assertNull(monitor(1, ProbeReading(null, null)).measureDisk())
+    }
+
+    @Test
     fun configRejectsInvalidResourceSettings() {
         assertFailsWith<IllegalArgumentException> { StackAuditConfig.build { resources = ResourceMonitoring(interval = 0.seconds) } }
         assertFailsWith<IllegalArgumentException> { StackAuditConfig.build { resources = ResourceMonitoring(interval = 10.seconds, history = 5.seconds) } }
