@@ -99,6 +99,8 @@ public object StackAudit :
 
     public val recording: Flow<Set<Category>> = flowOf(emptySet())
 
+    public val resources: Flow<List<ResourceSample>> = flowOf(emptyList())
+
     public fun setRecording(
         category: Category,
         enabled: Boolean,

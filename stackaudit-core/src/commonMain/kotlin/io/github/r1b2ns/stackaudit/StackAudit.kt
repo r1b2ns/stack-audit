@@ -1,9 +1,12 @@
 package io.github.r1b2ns.stackaudit
 
 import app.cash.sqldelight.db.SqlDriver
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,6 +42,12 @@ public object StackAudit :
 
     private var timeSource: () -> Long = clock
 
+    private val monitor = MutableStateFlow<ResourceMonitor?>(null)
+    private var monitorScope: CoroutineScope? = null
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    public val resources: Flow<List<ResourceSample>> = monitor.flatMapLatest { it?.samples ?: flowOf(emptyList()) }
+
     public val deviceId: String? get() = engine.value?.deviceId
 
     override val isCapturingAnalytics: Boolean get() = engine.value?.isRecording(Category.Analytics) == true
@@ -66,7 +75,7 @@ public object StackAudit :
             platformLog("StackAudit: already started, ignoring start().")
             return
         }
-        start(config, createPlatformDriver(), platformCipher(), Dispatchers.IO) { Clock.System.now().toEpochMilliseconds() }
+        start(config, createPlatformDriver(), platformCipher(), Dispatchers.IO, platformResourceProbe()) { Clock.System.now().toEpochMilliseconds() }
     }
 
     internal fun start(
@@ -74,6 +83,7 @@ public object StackAudit :
         driver: SqlDriver,
         cipher: BlobCipher,
         context: CoroutineContext,
+        probe: ResourceProbe? = null,
         now: () -> Long,
     ) {
         val access = config.access
@@ -92,6 +102,7 @@ public object StackAudit :
             platformLog("StackAudit: Secrets.Show is active in a release build. Secrets are stored in clear text.")
         }
         flags.attach(created.overrideStore)
+        startMonitor(config.resources, probe, context, now)
         created.recordMeta(MetaKind.Started, "StackAudit started")
     }
 
@@ -99,10 +110,31 @@ public object StackAudit :
         val current = engine.value ?: return
         if (engine.compareAndSet(current, null)) {
             flags.attach(null)
+            stopMonitor()
             verifier = null
             sessionState.value = null
             current.shutdown()
         }
+    }
+
+    private fun startMonitor(
+        settings: ResourceMonitoring,
+        probe: ResourceProbe?,
+        context: CoroutineContext,
+        now: () -> Long,
+    ) {
+        if (!settings.enabled || probe == null) return
+        val scope = CoroutineScope(SupervisorJob() + context)
+        val created = ResourceMonitor(probe, settings, now)
+        created.start(scope)
+        monitorScope = scope
+        monitor.value = created
+    }
+
+    private fun stopMonitor() {
+        monitorScope?.cancel()
+        monitorScope = null
+        monitor.value = null
     }
 
     public fun registerViewer(viewer: AuditViewer) {

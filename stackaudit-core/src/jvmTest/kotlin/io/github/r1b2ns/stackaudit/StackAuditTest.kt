@@ -35,6 +35,42 @@ class StackAuditTest {
             assertEquals(listOf("StackAudit started"), StackAudit.events().first().map { it.title })
         }
 
+    private class CountingProbe : ResourceProbe {
+        override val cores: Int = 1
+        var reads = 0
+
+        override fun read(): ProbeReading = ProbeReading(cpuNanos = reads * 1_000_000L, memoryBytes = 100L + reads++)
+    }
+
+    private fun startWithProbe(
+        probe: ResourceProbe,
+        configure: StackAuditConfig.Builder.() -> Unit = {},
+    ) {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties(), StackAuditDatabase.Schema)
+        StackAudit.start(StackAuditConfig.build(configure), driver, PlainCipher, Dispatchers.IO, probe) { now }
+    }
+
+    @Test
+    fun resourcesArePublishedWhileStartedAndClearedOnStop() =
+        runBlocking<Unit> {
+            assertTrue(StackAudit.resources.first().isEmpty())
+            startWithProbe(CountingProbe())
+            val samples = StackAudit.resources.first { it.isNotEmpty() }
+            assertEquals(100L, samples.first().memoryBytes)
+            StackAudit.stop()
+            assertTrue(StackAudit.resources.first().isEmpty())
+        }
+
+    @Test
+    fun resourcesStayOffWhenDisabled() =
+        runBlocking<Unit> {
+            val probe = CountingProbe()
+            startWithProbe(probe) { resources = ResourceMonitoring(enabled = false) }
+            StackAudit.flush()
+            assertEquals(0, probe.reads)
+            assertTrue(StackAudit.resources.first().isEmpty())
+        }
+
     @Test
     fun showRespectsAccessMode() =
         runBlocking<Unit> {

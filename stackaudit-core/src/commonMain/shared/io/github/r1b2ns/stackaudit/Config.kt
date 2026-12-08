@@ -96,6 +96,7 @@ public class StackAuditConfig internal constructor(
     public val maxStorage: Long,
     public val categories: Set<Category>,
     public val queueCapacity: Int,
+    public val resources: ResourceMonitoring,
 ) {
     public class Builder {
         public var secrets: Secrets = Secrets.Mask()
@@ -105,6 +106,7 @@ public class StackAuditConfig internal constructor(
         public var maxStorage: Long = 200L * 1024L * 1024L
         public var categories: Set<Category> = Category.entries.toSet()
         public var queueCapacity: Int = 1000
+        public var resources: ResourceMonitoring = ResourceMonitoring()
 
         public fun build(): StackAuditConfig {
             require(secrets !is Secrets.ShowAfterHandshake || access is Access.Handshake) {
@@ -114,7 +116,9 @@ public class StackAuditConfig internal constructor(
             require(maxBodySize >= 0) { "StackAudit: maxBodySize must not be negative." }
             require(maxStorage > 0) { "StackAudit: maxStorage must be positive." }
             require(queueCapacity > 0) { "StackAudit: queueCapacity must be positive." }
-            return StackAuditConfig(secrets, access, retention, maxBodySize, maxStorage, categories.toSet(), queueCapacity)
+            require(resources.interval.isPositive()) { "StackAudit: resources.interval must be positive." }
+            require(resources.history >= resources.interval) { "StackAudit: resources.history must not be shorter than resources.interval." }
+            return StackAuditConfig(secrets, access, retention, maxBodySize, maxStorage, categories.toSet(), queueCapacity, resources)
         }
     }
 

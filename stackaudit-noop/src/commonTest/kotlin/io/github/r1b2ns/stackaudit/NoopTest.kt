@@ -21,6 +21,7 @@ class NoopTest {
             assertFalse(StackAudit.show())
             assertTrue(StackAudit.events().first().isEmpty())
             assertTrue(StackAudit.verify().valid)
+            assertTrue(StackAudit.resources.first().isEmpty())
         }
 
     @Test
