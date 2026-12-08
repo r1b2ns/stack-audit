@@ -36,6 +36,7 @@ import io.github.r1b2ns.stackaudit.FlagPayload
 import io.github.r1b2ns.stackaudit.Header
 import io.github.r1b2ns.stackaudit.HttpPayload
 import io.github.r1b2ns.stackaudit.MetaPayload
+import io.github.r1b2ns.stackaudit.ResourcePayload
 import io.github.r1b2ns.stackaudit.Scope
 import io.github.r1b2ns.stackaudit.Secrets
 import io.github.r1b2ns.stackaudit.StackAudit
@@ -232,6 +233,11 @@ private fun summaryRows(detail: LoadedDetail): List<Pair<String, String>> {
             rows += "Remote" to (payload.remoteValue?.display ?: "—")
             rows += "Override" to (payload.overrideValue?.display ?: "—")
             payload.changedBy?.let { rows += "Changed By" to it }
+        }
+        is ResourcePayload -> {
+            rows += "Level" to payload.level.name
+            rows += "Signal" to payload.signal
+            payload.memoryBytes?.let { rows += "Memory" to Presentation.bytes(it) }
         }
         is MetaPayload -> {
             rows += "Kind" to payload.kind.name

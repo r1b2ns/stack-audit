@@ -124,6 +124,14 @@ internal class AuditEngine(
         offer(Pending.Flag(flag, timestamp))
     }
 
+    fun recordResource(
+        payload: ResourcePayload,
+        timestamp: Long,
+    ) {
+        if (!isRecording(Category.Resource)) return
+        offer(Pending.Resource(payload, timestamp))
+    }
+
     val deviceId: String =
         queries.setting(DEVICE_ID).executeAsOneOrNull() ?: Uuid.random().toString().also { queries.saveSetting(DEVICE_ID, it) }
 
@@ -327,6 +335,7 @@ internal class AuditEngine(
             is Pending.Analytics -> safely { writeAnalytics(item.call) }
             is Pending.Flag -> safely { writeFlag(item.flag, item.timestamp) }
             is Pending.Database -> safely { writeDatabase(item.statement) }
+            is Pending.Resource -> safely { writeResource(item.payload, item.timestamp) }
             is Pending.Meta -> safely { writeMeta(item.payload, item.timestamp) }
             is Pending.Purge -> {
                 safely { purge() }
@@ -529,6 +538,15 @@ internal class AuditEngine(
         }
     }
 
+    private fun writeResource(
+        payload: ResourcePayload,
+        timestamp: Long,
+    ) {
+        database.transaction {
+            insert(timestamp, null, Category.Resource, "memory", null, ResourceTitles.title(payload), payload)
+        }
+    }
+
     private fun describe(value: Any): String =
         when (value) {
             is ByteArray -> "<${value.size} bytes>"
@@ -701,6 +719,8 @@ internal class AuditEngine(
         class Flag(val flag: FlagPayload, val timestamp: Long) : Capture
 
         class Database(val statement: DatabaseStatement) : Capture
+
+        class Resource(val payload: ResourcePayload, val timestamp: Long) : Capture
 
         class Meta(val payload: MetaPayload, val timestamp: Long) : Pending
 

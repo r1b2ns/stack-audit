@@ -1,5 +1,7 @@
 package io.github.r1b2ns.stackaudit.ui
 
+import io.github.r1b2ns.stackaudit.AuditEventSummary
+import io.github.r1b2ns.stackaudit.Category
 import io.github.r1b2ns.stackaudit.ResourceSample
 import io.github.r1b2ns.stackaudit.ThreadUsage
 import kotlin.test.Test
@@ -117,6 +119,15 @@ class ResourcesTest {
     fun alertsAreNewestFirst() {
         val alerts = SimulatedResourceFeed(ResourcePlatform.Android, start = base).snapshot().alerts
         assertEquals(alerts.sortedByDescending { it.timestamp }, alerts)
+    }
+
+    @Test
+    fun resourceEventsHaveTheirOwnLabels() {
+        val event = AuditEventSummary("1", base, null, Category.Resource, "memory", "Memory pressure (low) at 157.8 MB", null, null, null)
+        assertEquals("Resources", Presentation.categoryTitle(Category.Resource))
+        assertEquals(Tone.Red, Presentation.categoryTone(Category.Resource))
+        assertEquals("MEM", Presentation.method(event))
+        assertEquals("Warning", Presentation.statusText(event))
     }
 
     @Test

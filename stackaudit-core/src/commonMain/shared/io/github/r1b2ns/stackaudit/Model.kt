@@ -23,6 +23,9 @@ public enum class Category(public val wire: String) {
     @SerialName("flag")
     Flag("flag"),
 
+    @SerialName("resource")
+    Resource("resource"),
+
     @SerialName("audit")
     Audit("audit"),
     ;
@@ -216,6 +219,33 @@ public data class FlagPayload(
     val effective: FlagValue,
     val source: FlagSource,
     val changedBy: String? = null,
+) : AuditPayload
+
+@Serializable
+public enum class PressureLevel {
+    @SerialName("moderate")
+    Moderate,
+
+    @SerialName("low")
+    Low,
+
+    @SerialName("critical")
+    Critical,
+}
+
+@Serializable
+public enum class ResourceEventKind {
+    @SerialName("memory_pressure")
+    MemoryPressure,
+}
+
+@Serializable
+@SerialName("resource")
+public data class ResourcePayload(
+    val kind: ResourceEventKind,
+    val level: PressureLevel,
+    val signal: String,
+    val memoryBytes: Long? = null,
 ) : AuditPayload
 
 @Serializable

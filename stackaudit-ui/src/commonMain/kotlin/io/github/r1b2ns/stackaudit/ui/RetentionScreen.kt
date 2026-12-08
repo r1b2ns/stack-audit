@@ -173,6 +173,7 @@ private val RecordedCategories =
         "Database" to Category.Database,
         "Analytics" to Category.Analytics,
         "Feature Flags" to Category.Flag,
+        "Resource Events" to Category.Resource,
     )
 
 @Composable

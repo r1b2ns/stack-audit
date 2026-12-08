@@ -154,6 +154,7 @@ internal object Presentation {
             Category.Database -> "Database"
             Category.Analytics -> "Analytics"
             Category.Flag -> "Flags"
+            Category.Resource -> "Resources"
             Category.Audit -> "Log"
         }
 
@@ -163,6 +164,7 @@ internal object Presentation {
             Category.Storage, Category.Database -> Tone.Green
             Category.Analytics -> Tone.Purple
             Category.Flag -> Tone.Orange
+            Category.Resource -> Tone.Red
             Category.Audit -> Tone.Gray
         }
 
@@ -190,6 +192,7 @@ internal object Presentation {
             Category.Database -> "SQL"
             Category.Analytics -> "EVENT"
             Category.Flag -> "FLAG"
+            Category.Resource -> "MEM"
             Category.Audit -> "LOG"
         }
 
@@ -220,6 +223,7 @@ internal object Presentation {
             Category.Storage -> "Written"
             Category.Database -> "Executed"
             Category.Flag -> "Read"
+            Category.Resource -> "Warning"
             Category.Audit -> "Recorded"
         }
 

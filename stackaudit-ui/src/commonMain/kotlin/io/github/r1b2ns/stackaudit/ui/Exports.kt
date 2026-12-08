@@ -8,6 +8,7 @@ import io.github.r1b2ns.stackaudit.FlagPayload
 import io.github.r1b2ns.stackaudit.Header
 import io.github.r1b2ns.stackaudit.HttpPayload
 import io.github.r1b2ns.stackaudit.MetaPayload
+import io.github.r1b2ns.stackaudit.ResourcePayload
 import io.github.r1b2ns.stackaudit.SecretRules
 import io.github.r1b2ns.stackaudit.SecretScrubber
 import io.github.r1b2ns.stackaudit.StoragePayload
@@ -179,6 +180,7 @@ internal class Exporter(
             Category.Database -> "SQL"
             Category.Analytics -> "EVENT"
             Category.Flag -> "FLAG"
+            Category.Resource -> "MEM"
             else -> "LOG"
         }
 
@@ -244,6 +246,15 @@ internal class Exporter(
                         "default" to string(payload.defaultValue.display),
                         "remote" to string(payload.remoteValue?.display),
                         "override" to string(payload.overrideValue?.display),
+                    ),
+                )
+            is ResourcePayload ->
+                JsonObject(
+                    mapOf(
+                        "kind" to string(payload.kind.name),
+                        "level" to string(payload.level.name.lowercase()),
+                        "signal" to string(payload.signal),
+                        "memoryBytes" to number(payload.memoryBytes),
                     ),
                 )
             is MetaPayload ->

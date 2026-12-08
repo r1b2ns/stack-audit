@@ -378,7 +378,7 @@ class AuditEngineTest {
             engine.flush()
             assertTrue(engine.summaries(Category.Http, null, 100).first().isEmpty())
             assertEquals(1, engine.summaries(Category.Analytics, null, 100).first().size)
-            assertEquals(setOf(Category.WebSocket, Category.Storage, Category.Database, Category.Analytics, Category.Flag, Category.Audit), engine.recording.first())
+            assertEquals(setOf(Category.WebSocket, Category.Storage, Category.Database, Category.Analytics, Category.Flag, Category.Resource, Category.Audit), engine.recording.first())
             assertTrue(engine.summaries(Category.Audit, null, 100).first().any { it.title == "Recording of http turned off" })
         }
 

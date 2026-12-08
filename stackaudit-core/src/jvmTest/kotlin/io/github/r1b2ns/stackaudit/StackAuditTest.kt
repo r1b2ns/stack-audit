@@ -12,6 +12,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
 
 class StackAuditTest {
     private val now = 1_700_000_000_000L
@@ -69,6 +70,77 @@ class StackAuditTest {
             StackAudit.flush()
             assertEquals(0, probe.reads)
             assertTrue(StackAudit.resources.first().isEmpty())
+        }
+
+    private class FakeWatcher {
+        var emit: ((PressureSignal) -> Unit)? = null
+        var stopped = false
+
+        fun watch(onPressure: (PressureSignal) -> Unit): PressureWatch {
+            emit = onPressure
+            return PressureWatch { stopped = true }
+        }
+    }
+
+    private class FixedProbe : ResourceProbe {
+        override val cores: Int = 1
+
+        override fun read(): ProbeReading = ProbeReading(null, 157_800_000)
+    }
+
+    @Test
+    fun memoryPressureIsRecordedAsAResourceEvent() =
+        runBlocking<Unit> {
+            val watcher = FakeWatcher()
+            val original = StackAudit.pressureWatcher
+            StackAudit.pressureWatcher = watcher::watch
+            try {
+                startWithProbe(FixedProbe()) { resources = ResourceMonitoring(interval = 1.hours, history = 1.hours) }
+                StackAudit.resources.first { it.isNotEmpty() }
+                watcher.emit?.invoke(PressureSignal(PressureLevel.Low, "onTrimMemory(RUNNING_LOW)"))
+                StackAudit.flush()
+                val events = StackAudit.events(Category.Resource).first()
+                assertEquals(listOf("Memory pressure (low) at 157.8 MB"), events.map { it.title })
+                val payload = StackAudit.event(events.single().id)?.payload as ResourcePayload
+                assertEquals("onTrimMemory(RUNNING_LOW)", payload.signal)
+                assertEquals(157_800_000L, payload.memoryBytes)
+                StackAudit.stop()
+                assertTrue(watcher.stopped)
+            } finally {
+                StackAudit.pressureWatcher = original
+            }
+        }
+
+    @Test
+    fun memoryPressureRespectsTheRecordingToggle() =
+        runBlocking<Unit> {
+            val watcher = FakeWatcher()
+            val original = StackAudit.pressureWatcher
+            StackAudit.pressureWatcher = watcher::watch
+            try {
+                startWithProbe(FixedProbe())
+                StackAudit.setRecording(Category.Resource, false)
+                watcher.emit?.invoke(PressureSignal(PressureLevel.Critical, "onLowMemory"))
+                StackAudit.flush()
+                assertTrue(StackAudit.events(Category.Resource).first().isEmpty())
+                StackAudit.setRecording(Category.Resource, true)
+            } finally {
+                StackAudit.pressureWatcher = original
+            }
+        }
+
+    @Test
+    fun noPressureWatchWhenMonitoringIsOff() =
+        runBlocking<Unit> {
+            val watcher = FakeWatcher()
+            val original = StackAudit.pressureWatcher
+            StackAudit.pressureWatcher = watcher::watch
+            try {
+                startWithProbe(FixedProbe()) { resources = ResourceMonitoring(enabled = false) }
+                assertEquals(null, watcher.emit)
+            } finally {
+                StackAudit.pressureWatcher = original
+            }
         }
 
     @Test
