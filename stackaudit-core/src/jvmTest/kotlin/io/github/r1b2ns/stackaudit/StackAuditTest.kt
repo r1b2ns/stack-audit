@@ -251,6 +251,33 @@ class StackAuditTest {
         }
 
     @Test
+    fun previousExitsAreRecordedOnceAcrossRestarts() =
+        runBlocking<Unit> {
+            val original = StackAudit.exitSource
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties(), StackAuditDatabase.Schema)
+            val exits = mutableListOf(ExitRecord(now - 5_000, "LOW_MEMORY", "lmk", 300_000_000), ExitRecord(now - 9_000, "ANR"))
+            StackAudit.exitSource = { exits.toList() }
+            try {
+                StackAudit.start(StackAuditConfig.build(), driver, PlainCipher, Dispatchers.IO) { now }
+                val first = StackAudit.events(Category.Resource).first { it.size == 2 }
+                assertEquals(listOf("Previous run ended: low memory at 300 MB", "Previous run ended: anr"), first.map { it.title })
+                val payload = StackAudit.event(first.first().id)?.payload as ResourcePayload
+                assertEquals("lmk", payload.detail)
+                assertEquals(now - 5_000, payload.occurredAt)
+                StackAudit.stop()
+                exits += ExitRecord(now - 1_000, "CRASH")
+                StackAudit.start(StackAuditConfig.build(), driver, PlainCipher, Dispatchers.IO) { now }
+                val second = StackAudit.events(Category.Resource).first { it.size == 3 }
+                assertEquals("Previous run ended: crash", second.first().title)
+                StackAudit.recordPreviousExit(ExitRecord(now - 500, "HANG", "MetricKit hang"))
+                StackAudit.flush()
+                assertEquals(4, StackAudit.events(Category.Resource).first().size)
+            } finally {
+                StackAudit.exitSource = original
+            }
+        }
+
+    @Test
     fun showRespectsAccessMode() =
         runBlocking<Unit> {
             start { access = Access.Hidden }

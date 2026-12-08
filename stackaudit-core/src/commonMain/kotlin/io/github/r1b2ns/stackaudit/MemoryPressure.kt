@@ -37,6 +37,7 @@ internal object ResourceTitles {
         val memory = payload.memoryBytes?.let { " at ${megabytes(it)}" }.orEmpty()
         return when (payload.kind) {
             ResourceEventKind.MemoryPressure -> "Memory pressure (${payload.level?.name?.lowercase() ?: "unknown"})$memory"
+            ResourceEventKind.PreviousExit -> "Previous run ended: ${ExitReasons.label(payload.signal)}$memory"
             ResourceEventKind.ThermalChanged -> {
                 val from = payload.previousThermal?.let { " from ${it.name.lowercase()}" }.orEmpty()
                 "Thermal state ${(payload.thermal ?: ThermalState.Unknown).name.lowercase()}$from"
@@ -50,4 +51,36 @@ internal object ResourceTitles {
         val fraction = tenths % 10
         return if (fraction == 0L) "$whole MB" else "$whole.$fraction MB"
     }
+}
+
+internal expect fun previousExits(): List<ExitRecord>
+
+internal object ExitReasons {
+    fun name(reason: Int): String =
+        when (reason) {
+            1 -> "EXIT_SELF"
+            2 -> "SIGNALED"
+            3 -> "LOW_MEMORY"
+            4 -> "CRASH"
+            5 -> "CRASH_NATIVE"
+            6 -> "ANR"
+            7 -> "INITIALIZATION_FAILURE"
+            8 -> "PERMISSION_CHANGE"
+            9 -> "EXCESSIVE_RESOURCE_USAGE"
+            10 -> "USER_REQUESTED"
+            11 -> "USER_STOPPED"
+            12 -> "DEPENDENCY_DIED"
+            13 -> "OTHER"
+            14 -> "FREEZER"
+            15 -> "PACKAGE_STATE_CHANGE"
+            16 -> "PACKAGE_UPDATED"
+            else -> "UNKNOWN"
+        }
+
+    fun label(reason: String): String = reason.lowercase().replace('_', ' ')
+
+    fun unseen(
+        records: List<ExitRecord>,
+        lastSeen: Long,
+    ): List<ExitRecord> = records.filter { it.timestamp > lastSeen }.sortedBy { it.timestamp }
 }

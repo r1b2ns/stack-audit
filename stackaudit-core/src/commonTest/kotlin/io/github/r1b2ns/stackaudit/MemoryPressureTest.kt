@@ -33,6 +33,23 @@ class MemoryPressureTest {
     }
 
     @Test
+    fun exitReasonsAreNamedAndFiltered() {
+        assertEquals("LOW_MEMORY", ExitReasons.name(3))
+        assertEquals("ANR", ExitReasons.name(6))
+        assertEquals("EXCESSIVE_RESOURCE_USAGE", ExitReasons.name(9))
+        assertEquals("UNKNOWN", ExitReasons.name(99))
+        assertEquals("low memory", ExitReasons.label("LOW_MEMORY"))
+        val records = listOf(ExitRecord(30, "ANR"), ExitRecord(10, "CRASH"), ExitRecord(20, "LOW_MEMORY"))
+        assertEquals(listOf(20L, 30L), ExitReasons.unseen(records, 10).map { it.timestamp })
+    }
+
+    @Test
+    fun previousExitTitleNamesTheReason() {
+        val payload = ResourcePayload(ResourceEventKind.PreviousExit, signal = "LOW_MEMORY", memoryBytes = 512_000_000, occurredAt = 1)
+        assertEquals("Previous run ended: low memory at 512 MB", ResourceTitles.title(payload))
+    }
+
+    @Test
     fun resourceCategoryRoundTripsThroughTheWireName() {
         assertEquals(Category.Resource, Category.fromWire("resource"))
     }

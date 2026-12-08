@@ -247,6 +247,15 @@ public object StackAuditBridge {
     }
 
     public fun frameTotal(): Long = StackAudit.frames.value?.total ?: 0
+
+    public fun recordPreviousExit(
+        timestamp: Long,
+        reason: String,
+        description: String?,
+        memoryBytes: Long,
+    ) {
+        StackAudit.recordPreviousExit(io.github.r1b2ns.stackaudit.ExitRecord(timestamp, reason, description, memoryBytes.takeIf { it > 0 }))
+    }
 }
 
 public interface DataCipher {

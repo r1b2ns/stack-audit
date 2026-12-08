@@ -58,6 +58,7 @@ public enum StackAudit {
         }
         shakeToOpen = configuration.shakeToOpen
         ShakeToOpen.install()
+        MetricKitCapture.enable()
         installCaptures(for: configuration.network)
         if configuration.watchStandardUserDefaults {
             watch(UserDefaults.standard)

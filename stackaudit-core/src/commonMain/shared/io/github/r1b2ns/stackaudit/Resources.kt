@@ -59,3 +59,10 @@ public data class FrameStats(
     public operator fun plus(other: FrameStats): FrameStats =
         FrameStats(total + other.total, slowBuild + other.slowBuild, slowRaster + other.slowRaster, maxOf(worstMs, other.worstMs))
 }
+
+public data class ExitRecord(
+    val timestamp: Long,
+    val reason: String,
+    val description: String? = null,
+    val memoryBytes: Long? = null,
+)

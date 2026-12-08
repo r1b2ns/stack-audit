@@ -132,6 +132,12 @@ internal class AuditEngine(
         offer(Pending.Resource(payload, timestamp))
     }
 
+    fun lastExitSeen(): Long = queries.setting(LAST_EXIT).executeAsOneOrNull()?.toLongOrNull() ?: 0
+
+    fun markExitSeen(timestamp: Long) {
+        queries.saveSetting(LAST_EXIT, timestamp.toString())
+    }
+
     val deviceId: String =
         queries.setting(DEVICE_ID).executeAsOneOrNull() ?: Uuid.random().toString().also { queries.saveSetting(DEVICE_ID, it) }
 
@@ -740,6 +746,7 @@ internal class AuditEngine(
         const val DEVICE_ID = "device_id"
         const val PAUSED_CATEGORIES = "paused_categories"
         const val STORAGE_LIMIT = "storage_limit"
+        const val LAST_EXIT = "last_exit_seen"
         const val LIMIT_CHECK_EVERY = 50
         const val DELETE_CHUNK = 400
     }

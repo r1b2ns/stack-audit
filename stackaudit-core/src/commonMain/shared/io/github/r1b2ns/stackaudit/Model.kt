@@ -258,6 +258,9 @@ public enum class ResourceEventKind {
 
     @SerialName("thermal_changed")
     ThermalChanged,
+
+    @SerialName("previous_exit")
+    PreviousExit,
 }
 
 @Serializable
@@ -269,6 +272,8 @@ public data class ResourcePayload(
     val memoryBytes: Long? = null,
     val thermal: ThermalState? = null,
     val previousThermal: ThermalState? = null,
+    val detail: String? = null,
+    val occurredAt: Long? = null,
 ) : AuditPayload
 
 @Serializable

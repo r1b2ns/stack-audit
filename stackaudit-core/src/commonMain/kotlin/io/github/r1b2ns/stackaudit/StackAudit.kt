@@ -7,6 +7,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -130,6 +131,9 @@ public object StackAudit :
         flags.attach(created.overrideStore)
         frameState.value = null
         startMonitor(config.resources, probe, context, now)
+        if (config.resources.enabled) {
+            CoroutineScope(context).launch { runCatching { recordExits(created) } }
+        }
         if (config.resources.enabled) pressureWatch = pressureWatcher { record(it, probe) }
         created.recordMeta(MetaKind.Started, "StackAudit started")
     }
@@ -189,6 +193,30 @@ public object StackAudit :
         current.recordResource(
             ResourcePayload(ResourceEventKind.ThermalChanged, signal = "thermal", memoryBytes = memory, thermal = to, previousThermal = from),
             timeSource(),
+        )
+    }
+
+    internal var exitSource: () -> List<ExitRecord> = ::previousExits
+
+    private fun recordExits(target: AuditEngine) {
+        val fresh = ExitReasons.unseen(exitSource(), target.lastExitSeen())
+        if (fresh.isEmpty()) return
+        fresh.forEach { record(it, target) }
+        target.markExitSeen(fresh.last().timestamp)
+    }
+
+    public fun recordPreviousExit(record: ExitRecord) {
+        val current = engine.value ?: return
+        record(record, current)
+    }
+
+    private fun record(
+        exit: ExitRecord,
+        target: AuditEngine,
+    ) {
+        target.recordResource(
+            ResourcePayload(ResourceEventKind.PreviousExit, signal = exit.reason, memoryBytes = exit.memoryBytes, detail = exit.description, occurredAt = exit.timestamp),
+            exit.timestamp,
         )
     }
 

@@ -107,6 +107,10 @@ public object StackAudit :
 
     public val frames: StateFlow<FrameStats?> = MutableStateFlow(null)
 
+    public fun recordPreviousExit(record: ExitRecord) {
+        record.hashCode()
+    }
+
     public fun recordFrames(batch: FrameStats) {
         batch.hashCode()
     }
