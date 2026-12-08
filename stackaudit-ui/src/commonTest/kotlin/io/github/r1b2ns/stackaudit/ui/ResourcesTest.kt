@@ -116,9 +116,10 @@ class ResourcesTest {
     }
 
     @Test
-    fun alertsAreNewestFirst() {
-        val alerts = SimulatedResourceFeed(ResourcePlatform.Android, start = base).snapshot().alerts
-        assertEquals(alerts.sortedByDescending { it.timestamp }, alerts)
+    fun pressureToneFollowsTheLevelInTheTitle() {
+        assertEquals(Tone.Red, ResourceStats.pressureTone("Memory pressure (critical) at 240 MB"))
+        assertEquals(Tone.Orange, ResourceStats.pressureTone("Memory pressure (low)"))
+        assertEquals(Tone.Blue, ResourceStats.pressureTone("Memory pressure (moderate)"))
     }
 
     @Test

@@ -35,6 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.r1b2ns.stackaudit.AuditEventSummary
+import io.github.r1b2ns.stackaudit.Category
 import io.github.r1b2ns.stackaudit.ResourceSample
 import io.github.r1b2ns.stackaudit.StackAudit
 import kotlinx.coroutines.delay
@@ -44,6 +46,7 @@ private const val TickMillis = 2_000L
 @Composable
 internal fun MonitorScreen() {
     val live by remember { StackAudit.resources }.collectAsState(emptyList())
+    val events by remember { StackAudit.events(Category.Resource, limit = 50) }.collectAsState(emptyList())
     val feed = remember { SimulatedResourceFeed(resourcePlatform, start = now(), interval = TickMillis) }
     var simulated by remember { mutableStateOf(feed.snapshot()) }
     var paused by remember { mutableStateOf(false) }
@@ -87,7 +90,7 @@ internal fun MonitorScreen() {
         DiskSection(simulated, simulatedSamples)
         BatterySection(simulated, simulatedSamples, window)
         simulated.frames?.let { FramesSection(it) }
-        AlertsSection(simulated.alerts)
+        EventsSection(events)
     }
 }
 
@@ -227,27 +230,33 @@ private fun FramesSection(frames: FrameStats) {
 }
 
 @Composable
-private fun AlertsSection(alerts: List<ResourceAlert>) {
-    if (alerts.isEmpty()) return
-    CardSection(title = "Events", trailing = { SimulatedTag() }) {
-        alerts.forEachIndexed { index, alert ->
+private fun EventsSection(events: List<AuditEventSummary>) {
+    val navigator = LocalNavigator.current
+    CardSection(
+        title = "Events",
+        footer = if (resourcePlatform == ResourcePlatform.Apple) "Memory warnings from didReceiveMemoryWarning." else "Memory pressure from onTrimMemory and onLowMemory.",
+    ) {
+        if (events.isEmpty()) {
+            Txt("No memory pressure since StackAudit started.", Modifier.padding(16.dp), size = 15f, color = palette.secondary)
+        }
+        events.forEachIndexed { index, event ->
             if (index > 0) CardDivider()
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .tap { navigator.push(Route.Detail(event, "Monitor")) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                val (_, color) = palette.tone(alert.tone)
-                Box(Modifier.padding(top = 7.dp).size(8.dp).clip(CircleShape).background(color))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Txt(alert.title, size = 15f, weight = FontWeight.SemiBold)
-                    Txt(alert.detail, size = 13f, color = palette.secondary)
-                }
-                Txt(Presentation.shortTime(alert.timestamp), size = 13f, color = palette.secondary, maxLines = 1)
+                val (_, color) = palette.tone(ResourceStats.pressureTone(event.title))
+                Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+                Txt(event.title, Modifier.weight(1f), size = 15f, maxLines = 2)
+                Txt(Presentation.shortTime(event.timestamp), size = 13f, color = palette.secondary, maxLines = 1)
             }
         }
     }
 }
-
 
 @Composable
 private fun MetricTile(

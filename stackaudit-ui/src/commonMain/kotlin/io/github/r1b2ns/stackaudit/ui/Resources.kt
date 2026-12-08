@@ -50,13 +50,6 @@ internal data class FrameStats(
     val worstMs: Long,
 )
 
-internal data class ResourceAlert(
-    val timestamp: Long,
-    val title: String,
-    val detail: String,
-    val tone: Tone,
-)
-
 internal data class SimulatedSnapshot(
     val platform: ResourcePlatform,
     val samples: List<SimulatedSample>,
@@ -66,7 +59,6 @@ internal data class SimulatedSnapshot(
     val lowPower: Boolean,
     val thermal: ThermalLevel,
     val frames: FrameStats?,
-    val alerts: List<ResourceAlert>,
 ) {
     val latest: SimulatedSample? get() = samples.lastOrNull()
     val appDiskBytes: Long get() = diskParts.sumOf { it.bytes }
@@ -122,6 +114,13 @@ internal object ResourceStats {
 
     fun visibleThreads(threads: List<ThreadUsage>): List<ThreadUsage> = threads.filter { it.cpuPercent >= 0.5 }
 
+    fun pressureTone(title: String): Tone =
+        when {
+            "(critical)" in title -> Tone.Red
+            "(low)" in title -> Tone.Orange
+            else -> Tone.Blue
+        }
+
     fun memory(bytes: Long?): String = if (bytes == null) "–" else Presentation.bytes(bytes)
 }
 
@@ -137,13 +136,11 @@ internal class SimulatedResourceFeed(
     private var read = 0L
     private var written = 0L
     private var battery = 78.0
-    private val alerts = ArrayList<ResourceAlert>()
 
     init {
         val count = (history.millis / interval).toInt()
         val first = start - count * interval
         for (index in 0 until count) step(first + index * interval)
-        alerts += initialAlerts(start)
     }
 
     fun next(now: Long): SimulatedSnapshot {
@@ -161,7 +158,6 @@ internal class SimulatedResourceFeed(
             lowPower = false,
             thermal = ThermalLevel.Nominal,
             frames = FrameStats(total = 5_412, slowBuild = 38, slowRaster = 12, worstMs = 94),
-            alerts = alerts.sortedByDescending { it.timestamp },
         )
 
     private fun step(timestamp: Long) {
@@ -191,23 +187,4 @@ internal class SimulatedResourceFeed(
                     SizePart("shared_prefs", 180_000),
                 )
         }
-
-    private fun initialAlerts(now: Long): List<ResourceAlert> {
-        val memory =
-            when (platform) {
-                ResourcePlatform.Apple -> ResourceAlert(now - 95_000, "Memory warning", "didReceiveMemoryWarning at 241 MB", Tone.Orange)
-                else -> ResourceAlert(now - 95_000, "Memory trimmed", "onTrimMemory(RUNNING_LOW) at 241 MB", Tone.Orange)
-            }
-        val exit =
-            when (platform) {
-                ResourcePlatform.Apple -> ResourceAlert(now - 600_000, "Daily MetricKit report", "Peak memory 312 MB, 4.1 s of CPU in background", Tone.Blue)
-                else -> ResourceAlert(now - 600_000, "Previous run ended", "ApplicationExitInfo: LOW_MEMORY", Tone.Red)
-            }
-        return listOf(
-            ResourceAlert(now - 30_000, "CPU spike", "Above 80% for 6 s on main", Tone.Red),
-            memory,
-            ResourceAlert(now - 240_000, "Thermal state changed", "Nominal to Fair", Tone.Orange),
-            exit,
-        )
-    }
 }
