@@ -46,6 +46,7 @@ public object StackAudit :
     private val monitor = MutableStateFlow<ResourceMonitor?>(null)
     private var monitorScope: CoroutineScope? = null
     private var monitorContext: CoroutineContext? = null
+    private var monitorProbe: ResourceProbe? = null
     private var pressureWatch: Watch? = null
     private var foregroundWatch: Watch? = null
 
@@ -141,7 +142,7 @@ public object StackAudit :
     ) {
         if (!settings.enabled || probe == null) return
         val scope = CoroutineScope(SupervisorJob() + context)
-        val created = ResourceMonitor(probe, settings, now)
+        val created = ResourceMonitor(probe, settings, { from, to -> recordThermal(from, to) }, now)
         val active = MutableStateFlow(true)
         if (settings.pauseInBackground) {
             val state = foregroundWatcher { active.value = it }
@@ -152,6 +153,7 @@ public object StackAudit :
         }
         created.start(scope, active)
         monitorScope = scope
+        monitorProbe = probe
         monitorContext = context
         monitor.value = created
     }
@@ -167,7 +169,21 @@ public object StackAudit :
         current.recordResource(ResourcePayload(ResourceEventKind.MemoryPressure, signal.level, signal.signal, memory), timeSource())
     }
 
+    private fun recordThermal(
+        from: ThermalState,
+        to: ThermalState,
+    ) {
+        val current = engine.value ?: return
+        val memory = monitor.value?.samples?.value?.lastOrNull()?.memoryBytes
+        current.recordResource(
+            ResourcePayload(ResourceEventKind.ThermalChanged, signal = "thermal", memoryBytes = memory, thermal = to, previousThermal = from),
+            timeSource(),
+        )
+    }
+
     private fun stopMonitor() {
+        monitorProbe?.close()
+        monitorProbe = null
         pressureWatch?.stop()
         pressureWatch = null
         foregroundWatch?.stop()

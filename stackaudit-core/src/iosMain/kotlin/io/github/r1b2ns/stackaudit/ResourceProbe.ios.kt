@@ -20,7 +20,17 @@ import platform.Foundation.NSFileType
 import platform.Foundation.NSFileTypeRegular
 import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSNumber
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSProcessInfo
+import platform.Foundation.isLowPowerModeEnabled
+import platform.Foundation.thermalState
+import platform.UIKit.UIDevice
+import platform.UIKit.UIDeviceBatteryLevelDidChangeNotification
+import platform.UIKit.UIDeviceBatteryStateDidChangeNotification
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
+import kotlin.concurrent.Volatile
 import platform.darwin.KERN_SUCCESS
 import platform.darwin.TASK_VM_INFO
 import platform.darwin.THREAD_BASIC_INFO
@@ -45,6 +55,56 @@ import platform.posix.rusage
 @OptIn(ExperimentalForeignApi::class)
 internal class MachResourceProbe : ResourceProbe {
     override val cores: Int = NSProcessInfo.processInfo.activeProcessorCount.toInt().coerceAtLeast(1)
+
+    @Volatile
+    private var batteryLevel: Int? = null
+
+    @Volatile
+    private var charge: ChargeState = ChargeState.Unknown
+
+    @Volatile
+    private var enabledBattery = false
+
+    @Volatile
+    private var observers: List<Any> = emptyList()
+
+    init {
+        dispatch_async(dispatch_get_main_queue()) {
+            val device = UIDevice.currentDevice
+            if (!device.batteryMonitoringEnabled) {
+                device.batteryMonitoringEnabled = true
+                enabledBattery = true
+            }
+            refreshBattery()
+            val center = NSNotificationCenter.defaultCenter
+            observers =
+                listOf(UIDeviceBatteryLevelDidChangeNotification, UIDeviceBatteryStateDidChangeNotification).map { name ->
+                    center.addObserverForName(name, null, NSOperationQueue.mainQueue) { _ -> refreshBattery() }
+                }
+        }
+    }
+
+    private fun refreshBattery() {
+        val device = UIDevice.currentDevice
+        batteryLevel = PowerLevels.appleLevel(device.batteryLevel)
+        charge = PowerLevels.appleCharge(device.batteryState.value)
+    }
+
+    override fun power(): PowerState {
+        val info = NSProcessInfo.processInfo
+        return PowerState(batteryLevel, charge, info.isLowPowerModeEnabled(), PowerLevels.appleThermal(info.thermalState.value))
+    }
+
+    override fun close() {
+        dispatch_async(dispatch_get_main_queue()) {
+            observers.forEach { NSNotificationCenter.defaultCenter.removeObserver(it) }
+            observers = emptyList()
+            if (enabledBattery) {
+                UIDevice.currentDevice.batteryMonitoringEnabled = false
+                enabledBattery = false
+            }
+        }
+    }
 
     override fun read(): ProbeReading = ProbeReading(cpuNanos(), footprint(), threads())
 

@@ -24,6 +24,16 @@ public data class ResourceSample(
     val threads: List<ThreadUsage> = emptyList(),
     val diskReadBytes: Long? = null,
     val diskWriteBytes: Long? = null,
+    val power: PowerState? = null,
+)
+
+public enum class ChargeState { Charging, Full, Unplugged, Unknown }
+
+public data class PowerState(
+    val batteryLevel: Int?,
+    val charge: ChargeState,
+    val lowPower: Boolean,
+    val thermal: ThermalState,
 )
 
 public data class FolderSize(

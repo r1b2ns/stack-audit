@@ -235,7 +235,9 @@ private fun summaryRows(detail: LoadedDetail): List<Pair<String, String>> {
             payload.changedBy?.let { rows += "Changed By" to it }
         }
         is ResourcePayload -> {
-            rows += "Level" to payload.level.name
+            payload.level?.let { rows += "Level" to it.name }
+            payload.previousThermal?.let { rows += "Thermal Before" to it.name }
+            payload.thermal?.let { rows += "Thermal" to it.name }
             rows += "Signal" to payload.signal
             payload.memoryBytes?.let { rows += "Memory" to Presentation.bytes(it) }
         }

@@ -36,6 +36,53 @@ internal interface ResourceProbe {
     fun read(): ProbeReading
 
     fun disk(): DiskReading? = null
+
+    fun power(): PowerState? = null
+
+    fun close() {}
+}
+
+internal object PowerLevels {
+    fun androidCharge(status: Int): ChargeState =
+        when (status) {
+            2 -> ChargeState.Charging
+            5 -> ChargeState.Full
+            3, 4 -> ChargeState.Unplugged
+            else -> ChargeState.Unknown
+        }
+
+    fun androidThermal(status: Int?): ThermalState =
+        when {
+            status == null -> ThermalState.Unknown
+            status <= 0 -> ThermalState.Nominal
+            status == 1 -> ThermalState.Fair
+            status == 2 -> ThermalState.Serious
+            else -> ThermalState.Critical
+        }
+
+    fun appleCharge(state: Long): ChargeState =
+        when (state) {
+            1L -> ChargeState.Unplugged
+            2L -> ChargeState.Charging
+            3L -> ChargeState.Full
+            else -> ChargeState.Unknown
+        }
+
+    fun appleThermal(state: Long): ThermalState =
+        when (state) {
+            0L -> ThermalState.Nominal
+            1L -> ThermalState.Fair
+            2L -> ThermalState.Serious
+            3L -> ThermalState.Critical
+            else -> ThermalState.Unknown
+        }
+
+    fun percent(
+        level: Int,
+        scale: Int,
+    ): Int? = if (level < 0 || scale <= 0) null else (level * 100 / scale).coerceIn(0, 100)
+
+    fun appleLevel(level: Float): Int? = if (level < 0f) null else (level * 100).toInt().coerceIn(0, 100)
 }
 
 internal expect fun platformResourceProbe(): ResourceProbe?
@@ -43,8 +90,12 @@ internal expect fun platformResourceProbe(): ResourceProbe?
 internal class ResourceMonitor(
     private val probe: ResourceProbe,
     private val settings: ResourceMonitoring,
+    private val onThermalChange: (from: ThermalState, to: ThermalState) -> Unit = { _, _ -> },
     private val now: () -> Long,
 ) {
+    private var power: PowerState? = null
+    private var powerAt: Long? = null
+
     private val state = MutableStateFlow<List<ResourceSample>>(emptyList())
     private val diskState = MutableStateFlow<DiskUsage?>(null)
     private var diskAt: Long? = null
@@ -61,6 +112,17 @@ internal class ResourceMonitor(
         val at = now()
         diskAt = at
         return DiskUsage(at, reading.folders, reading.freeBytes, reading.totalBytes).also { diskState.value = it }
+    }
+
+    private fun readPower(at: Long): PowerState? {
+        val last = powerAt
+        if (last != null && at - last < POWER_INTERVAL_MS) return power
+        val fresh = runCatching { probe.power() }.getOrNull() ?: return power
+        val before = power?.thermal
+        power = fresh
+        powerAt = at
+        if (before != null && before != fresh.thermal) onThermalChange(before, fresh.thermal)
+        return fresh
     }
 
     private fun diskDue(): Boolean {
@@ -85,7 +147,7 @@ internal class ResourceMonitor(
         val threads = if (last == null || elapsed <= 0) emptyList() else threadUsage(last.threads, reading.threads, elapsed, cores)
         previous = reading
         previousAt = at
-        val sample = ResourceSample(at, cpu, reading.memoryBytes, threads, reading.diskReadBytes, reading.diskWriteBytes)
+        val sample = ResourceSample(at, cpu, reading.memoryBytes, threads, reading.diskReadBytes, reading.diskWriteBytes, readPower(at))
         state.value = (state.value + sample).takeLast(capacity)
         return sample
     }
@@ -111,6 +173,7 @@ internal class ResourceMonitor(
         }
 
     companion object {
+        const val POWER_INTERVAL_MS = 10_000L
         const val TOP_THREADS = 5
         const val OTHER_THREADS = "Other"
 

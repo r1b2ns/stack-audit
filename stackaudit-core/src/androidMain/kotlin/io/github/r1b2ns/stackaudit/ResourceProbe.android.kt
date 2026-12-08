@@ -1,5 +1,11 @@
 package io.github.r1b2ns.stackaudit
 
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.Build
+import android.os.PowerManager
 import android.os.StatFs
 import android.system.Os
 import android.system.OsConstants
@@ -12,7 +18,10 @@ internal class ProcResourceProbe(
     override val cores: Int,
     private val folders: List<Pair<String, File>> = emptyList(),
     private val space: () -> Pair<Long, Long>? = { null },
+    private val powerState: () -> PowerState? = { null },
 ) : ResourceProbe {
+    override fun power(): PowerState? = powerState()
+
     override fun read(): ProbeReading {
         val cpu = text(File(proc, "stat"))?.let(ProcStat::cpuTicks)?.let { ProcStat.ticksToNanos(it, ticksPerSecond) }
         val memory = text(File(proc, "statm"))?.let(ProcStat::residentPages)?.let { it * pageSize }
@@ -77,5 +86,15 @@ internal actual fun platformResourceProbe(): ResourceProbe? =
                 val stat = StatFs(dir.absolutePath)
                 stat.availableBytes to stat.totalBytes
             },
+            powerState = { context?.let(::androidPower) },
         ).takeIf { File("/proc/self/stat").canRead() }
     }.getOrNull()
+
+internal fun androidPower(context: Context): PowerState? {
+    val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
+    val level = PowerLevels.percent(battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), battery.getIntExtra(BatteryManager.EXTRA_SCALE, -1))
+    val charge = PowerLevels.androidCharge(battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1))
+    val manager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+    val thermal = if (manager != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) manager.currentThermalStatus else null
+    return PowerState(level, charge, manager?.isPowerSaveMode == true, PowerLevels.androidThermal(thermal))
+}

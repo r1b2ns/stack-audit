@@ -252,7 +252,9 @@ internal class Exporter(
                 JsonObject(
                     mapOf(
                         "kind" to string(payload.kind.name),
-                        "level" to string(payload.level.name.lowercase()),
+                        "level" to string(payload.level?.name?.lowercase()),
+                        "thermal" to string(payload.thermal?.name?.lowercase()),
+                        "previousThermal" to string(payload.previousThermal?.name?.lowercase()),
                         "signal" to string(payload.signal),
                         "memoryBytes" to number(payload.memoryBytes),
                     ),

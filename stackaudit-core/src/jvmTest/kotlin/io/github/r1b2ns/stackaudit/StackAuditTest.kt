@@ -13,6 +13,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 
 class StackAuditTest {
     private val now = 1_700_000_000_000L
@@ -45,10 +46,11 @@ class StackAuditTest {
 
     private fun startWithProbe(
         probe: ResourceProbe,
+        clock: () -> Long = { now },
         configure: StackAuditConfig.Builder.() -> Unit = {},
     ) {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties(), StackAuditDatabase.Schema)
-        StackAudit.start(StackAuditConfig.build(configure), driver, PlainCipher, Dispatchers.IO, probe) { now }
+        StackAudit.start(StackAuditConfig.build(configure), driver, PlainCipher, Dispatchers.IO, probe, clock)
     }
 
     @Test
@@ -202,6 +204,35 @@ class StackAuditTest {
             assertEquals(1L, StackAudit.disk.first { it != null }?.appBytes)
             assertEquals(2L, StackAudit.measureDisk()?.appBytes)
             assertEquals(2L, StackAudit.disk.first()?.appBytes)
+        }
+
+    @Test
+    fun thermalChangesAreRecordedAndProbesAreClosed() =
+        runBlocking<Unit> {
+            var closed = false
+            val states = ArrayDeque(listOf(ThermalState.Nominal, ThermalState.Critical))
+            val probe =
+                object : ResourceProbe {
+                    override val cores: Int = 1
+
+                    override fun read(): ProbeReading = ProbeReading(null, 50_000_000)
+
+                    override fun power(): PowerState = PowerState(70, ChargeState.Charging, true, states.removeFirstOrNull() ?: ThermalState.Critical)
+
+                    override fun close() {
+                        closed = true
+                    }
+                }
+            var clock = now
+            startWithProbe(probe, clock = { clock.also { clock += 20_000 } }) { resources = ResourceMonitoring(interval = 50.milliseconds, history = 1.hours) }
+            val events = StackAudit.events(Category.Resource).first { it.isNotEmpty() }
+            assertTrue(events.single().title.startsWith("Thermal state critical from nominal"))
+            val power = StackAudit.resources.first { it.isNotEmpty() }.last().power
+            assertEquals(70, power?.batteryLevel)
+            assertEquals(ChargeState.Charging, power?.charge)
+            assertTrue(power?.lowPower == true)
+            StackAudit.stop()
+            assertTrue(closed)
         }
 
     @Test

@@ -234,18 +234,41 @@ public enum class PressureLevel {
 }
 
 @Serializable
+public enum class ThermalState {
+    @SerialName("nominal")
+    Nominal,
+
+    @SerialName("fair")
+    Fair,
+
+    @SerialName("serious")
+    Serious,
+
+    @SerialName("critical")
+    Critical,
+
+    @SerialName("unknown")
+    Unknown,
+}
+
+@Serializable
 public enum class ResourceEventKind {
     @SerialName("memory_pressure")
     MemoryPressure,
+
+    @SerialName("thermal_changed")
+    ThermalChanged,
 }
 
 @Serializable
 @SerialName("resource")
 public data class ResourcePayload(
     val kind: ResourceEventKind,
-    val level: PressureLevel,
+    val level: PressureLevel? = null,
     val signal: String,
     val memoryBytes: Long? = null,
+    val thermal: ThermalState? = null,
+    val previousThermal: ThermalState? = null,
 ) : AuditPayload
 
 @Serializable

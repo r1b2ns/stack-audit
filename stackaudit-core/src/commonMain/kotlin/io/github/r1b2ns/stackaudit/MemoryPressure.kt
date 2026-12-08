@@ -34,10 +34,13 @@ internal object TrimLevels {
 
 internal object ResourceTitles {
     fun title(payload: ResourcePayload): String {
-        val level = payload.level.name.lowercase()
         val memory = payload.memoryBytes?.let { " at ${megabytes(it)}" }.orEmpty()
         return when (payload.kind) {
-            ResourceEventKind.MemoryPressure -> "Memory pressure ($level)$memory"
+            ResourceEventKind.MemoryPressure -> "Memory pressure (${payload.level?.name?.lowercase() ?: "unknown"})$memory"
+            ResourceEventKind.ThermalChanged -> {
+                val from = payload.previousThermal?.let { " from ${it.name.lowercase()}" }.orEmpty()
+                "Thermal state ${(payload.thermal ?: ThermalState.Unknown).name.lowercase()}$from"
+            }
         }
     }
 

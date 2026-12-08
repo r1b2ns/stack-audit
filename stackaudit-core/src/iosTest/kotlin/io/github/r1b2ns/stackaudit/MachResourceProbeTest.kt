@@ -34,6 +34,15 @@ class MachResourceProbeTest {
     }
 
     @Test
+    fun readsPowerFromProcessInfo() {
+        val probe = MachResourceProbe()
+        val power = assertNotNull(probe.power())
+        assertTrue(power.thermal != ThermalState.Unknown)
+        assertTrue(power.batteryLevel == null || power.batteryLevel in 0..100)
+        probe.close()
+    }
+
+    @Test
     fun repeatedReadsDoNotLeakThreadPorts() {
         val probe = MachResourceProbe()
         repeat(500) { probe.read() }
