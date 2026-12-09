@@ -1,3 +1,7 @@
+## 1.1.0
+
+- Uses StackAudit 1.1.0: the Monitor tab has a share button that builds a JSON report with the summary, threads, app folders, battery, frame timings, resource events and every sample of the selected window.
+
 ## 1.0.0
 
 - Uses StackAudit 1.0.0: the viewer has a Monitor tab with the app's CPU, memory, threads, disk, battery and thermal state. Memory pressure, thermal changes and how the previous run ended are kept in the log.

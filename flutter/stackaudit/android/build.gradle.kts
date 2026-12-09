@@ -40,6 +40,6 @@ extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtensi
 }
 
 dependencies {
-    "implementation"("io.github.r1b2ns:stackaudit-android:1.0.0")
-    "implementation"("io.github.r1b2ns:stackaudit-ui:1.0.0")
+    "implementation"("io.github.r1b2ns:stackaudit-android:1.1.0")
+    "implementation"("io.github.r1b2ns:stackaudit-ui:1.1.0")
 }
