@@ -21,6 +21,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +42,7 @@ import io.github.r1b2ns.stackaudit.DiskUsage
 import io.github.r1b2ns.stackaudit.FrameStats
 import io.github.r1b2ns.stackaudit.ResourceSample
 import io.github.r1b2ns.stackaudit.StackAudit
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun MonitorScreen() {
@@ -51,6 +53,8 @@ internal fun MonitorScreen() {
     var paused by remember { mutableStateOf(false) }
     var frozen by remember { mutableStateOf<List<ResourceSample>?>(null) }
     var window by remember { mutableStateOf(ResourceWindow.FiveMinutes) }
+    var sharing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { StackAudit.measureDisk() }
     LaunchedEffect(paused) { frozen = if (paused) live else null }
     val all = frozen ?: live
@@ -58,7 +62,16 @@ internal fun MonitorScreen() {
     val samples = if (latest == null) emptyList() else ResourceStats.window(all, window, latest.timestamp) { it.timestamp }
     TabScreen(
         "Monitor",
-        trailing = { BarText(if (paused) "Resume" else "Pause") { paused = !paused } },
+        trailing = {
+            BarIcon(Icons.Share, enabled = latest != null && !sharing) {
+                sharing = true
+                scope.launch {
+                    shareMonitor(window, samples, disk, frames, events)
+                    sharing = false
+                }
+            }
+            BarText(if (paused) "Resume" else "Pause") { paused = !paused }
+        },
     ) {
         if (latest == null) {
             WarningCard(
@@ -84,6 +97,32 @@ internal fun MonitorScreen() {
         frames?.let { FramesSection(it) }
         EventsSection(events)
     }
+}
+
+private suspend fun shareMonitor(
+    window: ResourceWindow,
+    samples: List<ResourceSample>,
+    disk: DiskUsage?,
+    frames: FrameStats?,
+    events: List<AuditEventSummary>,
+) {
+    val report = MonitorReport()
+    if (samples.isEmpty()) return
+    val generatedAt = now()
+    val snapshot =
+        MonitorSnapshot(
+            platform = resourcePlatform,
+            deviceId = StackAudit.deviceId,
+            settings = StackAudit.config?.resources,
+            window = window,
+            samples = samples,
+            disk = disk,
+            frames = frames,
+            events = events.mapNotNull { StackAudit.event(it.id) },
+            generatedAt = generatedAt,
+        )
+    shareFile(report.fileName(generatedAt), "application/json", report.json(snapshot))
+    StackAudit.recordExport("Monitor · ${samples.size} samples · ${window.title}", samples.size.toLong())
 }
 
 private fun monitoringOffReason(): String? {

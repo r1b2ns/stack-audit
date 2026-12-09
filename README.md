@@ -426,6 +426,8 @@ The **Monitor** tab shows how much the app is using while it runs. There is noth
 
 Samples are taken every 2 seconds, kept in memory for 15 minutes and never written to disk. Sampling pauses while the app is in the background.
 
+The share button in the Monitor tab builds a JSON report of what the tab shows for the selected window: the summary, threads, app folders, battery, Flutter frames, resource events and every sample. The file goes to the system share sheet, and the export is recorded in the log.
+
 Some moments are written to the log as **Resource** events, so they stay after the app closes and appear in exports:
 
 - memory pressure (`onTrimMemory` and `onLowMemory` on Android, memory warnings on iOS), with the memory in use at that moment;
