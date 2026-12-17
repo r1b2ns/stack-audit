@@ -1,5 +1,7 @@
 package io.github.r1b2ns.stackaudit.ui
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import io.github.r1b2ns.stackaudit.AuditEventSummary
 import io.github.r1b2ns.stackaudit.BodyRef
 import io.github.r1b2ns.stackaudit.Category
@@ -354,5 +356,20 @@ class PresentationTest {
         assertEquals("dark", Presentation.editableStorageText("dark"))
         assertEquals("", Presentation.editableStorageText("••••9999"))
         assertEquals("", Presentation.editableStorageText(null))
+    }
+
+    @Test
+    fun keyboardIsDismissedOnlyByAFingerDraggingTheList() {
+        val gate = KeyboardDismissGate()
+        assertFalse(gate.shouldDismiss(NestedScrollSource.UserInput, 24f))
+        gate.down(Offset(100f, 100f))
+        gate.move(Offset(102f, 104f), touchSlop = 8f)
+        assertFalse(gate.shouldDismiss(NestedScrollSource.UserInput, 24f))
+        gate.move(Offset(100f, 140f), touchSlop = 8f)
+        assertTrue(gate.shouldDismiss(NestedScrollSource.UserInput, 24f))
+        assertFalse(gate.shouldDismiss(NestedScrollSource.UserInput, 0f))
+        assertFalse(gate.shouldDismiss(NestedScrollSource.SideEffect, 24f))
+        gate.up()
+        assertFalse(gate.shouldDismiss(NestedScrollSource.UserInput, 24f))
     }
 }

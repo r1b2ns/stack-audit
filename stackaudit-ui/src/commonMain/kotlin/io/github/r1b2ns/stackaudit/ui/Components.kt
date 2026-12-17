@@ -55,6 +55,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.Color
@@ -184,18 +188,49 @@ internal fun BackButton(
     }
 }
 
+internal class KeyboardDismissGate {
+    var dragging: Boolean = false
+        private set
+
+    private var start: Offset? = null
+
+    fun down(position: Offset) {
+        start = position
+        dragging = false
+    }
+
+    fun move(
+        position: Offset,
+        touchSlop: Float,
+    ) {
+        val origin = start ?: return
+        if (!dragging && (position - origin).getDistance() > touchSlop) dragging = true
+    }
+
+    fun up() {
+        start = null
+        dragging = false
+    }
+
+    fun shouldDismiss(
+        source: NestedScrollSource,
+        deltaY: Float,
+    ): Boolean = dragging && source == NestedScrollSource.UserInput && deltaY != 0f
+}
+
 @Composable
 internal fun Modifier.dismissKeyboardOnScroll(): Modifier {
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val gate = remember { KeyboardDismissGate() }
     val connection =
-        remember(focus, keyboard) {
+        remember(focus, keyboard, gate) {
             object : NestedScrollConnection {
                 override fun onPreScroll(
                     available: Offset,
                     source: NestedScrollSource,
                 ): Offset {
-                    if (source == NestedScrollSource.UserInput && available.y != 0f) {
+                    if (gate.shouldDismiss(source, available.y)) {
                         keyboard?.hide()
                         focus.clearFocus()
                     }
@@ -203,7 +238,20 @@ internal fun Modifier.dismissKeyboardOnScroll(): Modifier {
                 }
             }
         }
-    return nestedScroll(connection)
+    return pointerInput(gate) {
+        awaitEachGesture {
+            val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            gate.down(first.position)
+            try {
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    event.changes.firstOrNull { it.id == first.id }?.let { gate.move(it.position, viewConfiguration.touchSlop) }
+                } while (event.changes.any { it.pressed })
+            } finally {
+                gate.up()
+            }
+        }
+    }.nestedScroll(connection)
 }
 
 @Composable
