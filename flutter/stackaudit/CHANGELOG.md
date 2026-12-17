@@ -1,3 +1,8 @@
+## 1.1.1
+
+- Uses StackAudit 1.1.1: on iOS, UserDefaults values (including the ones written by `shared_preferences`) can be edited from the Storage tab, and the app reads the edited value from then on.
+- The Flags tab lists the flags overridden in the Audit in their own section at the top.
+
 ## 1.1.0
 
 - Uses StackAudit 1.1.0: the Monitor tab has a share button that builds a JSON report with the summary, threads, app folders, battery, frame timings, resource events and every sample of the selected window.
