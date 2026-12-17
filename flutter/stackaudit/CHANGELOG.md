@@ -1,3 +1,8 @@
+## 1.1.3
+
+- Uses StackAudit 1.1.3: tapping a text field inside a scrolling screen of the viewer, such as Edit Value in the Storage tab or a flag override, no longer closes the keyboard right after it opens.
+- On iOS, the Storage tab has a Current Values view that lists every UserDefaults key stored right now, including the ones written by `shared_preferences`, with their type, secrets masked and an Edit action on each key.
+
 ## 1.1.1
 
 - Uses StackAudit 1.1.1: on iOS, UserDefaults values (including the ones written by `shared_preferences`) can be edited from the Storage tab, and the app reads the edited value from then on.

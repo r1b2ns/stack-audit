@@ -82,15 +82,15 @@ Requirements:
 
 ```kotlin
 dependencies {
-    debugImplementation("io.github.r1b2ns:stackaudit-android:1.1.1")
-    debugImplementation("io.github.r1b2ns:stackaudit-ui:1.1.1")
-    releaseImplementation("io.github.r1b2ns:stackaudit-noop:1.1.1")
+    debugImplementation("io.github.r1b2ns:stackaudit-android:1.1.3")
+    debugImplementation("io.github.r1b2ns:stackaudit-ui:1.1.3")
+    releaseImplementation("io.github.r1b2ns:stackaudit-noop:1.1.3")
 
-    debugImplementation("io.github.r1b2ns:stackaudit-ktor:1.1.1")
-    releaseImplementation("io.github.r1b2ns:stackaudit-ktor-noop:1.1.1")
+    debugImplementation("io.github.r1b2ns:stackaudit-ktor:1.1.3")
+    releaseImplementation("io.github.r1b2ns:stackaudit-ktor-noop:1.1.3")
 
-    debugImplementation("io.github.r1b2ns:stackaudit-sqldelight:1.1.1")
-    releaseImplementation("io.github.r1b2ns:stackaudit-sqldelight-noop:1.1.1")
+    debugImplementation("io.github.r1b2ns:stackaudit-sqldelight:1.1.3")
+    releaseImplementation("io.github.r1b2ns:stackaudit-sqldelight-noop:1.1.3")
 }
 ```
 
@@ -120,7 +120,7 @@ Apply it in the app module, next to `com.android.application`. It does nothing i
 ```kotlin
 plugins {
     id("com.android.application")
-    id("io.github.r1b2ns.stackaudit") version "1.1.1"
+    id("io.github.r1b2ns.stackaudit") version "1.1.3"
 }
 
 stackAudit {
@@ -147,7 +147,7 @@ https://github.com/r1b2ns/stack-audit
 Or add it to `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/r1b2ns/stack-audit", from: "1.1.1")
+.package(url: "https://github.com/r1b2ns/stack-audit", from: "1.1.3")
 ```
 
 The package requires iOS 15 or later.
@@ -208,17 +208,21 @@ val driver = AndroidSqliteDriver(Schema, context, "app.db").audited("app.db")
 
 Only reads and writes made through the audited instance are recorded. A second `getSharedPreferences` call that skips `audited` is not.
 
+#### Editing SharedPreferences from the viewer
+
+Every file wrapped with `audited(name)` shows up in the Storage tab. **Changes** lists the writes and removals recorded in the log. **Current Values** lists every key stored in the file right now, including keys the app only reads, with secrets masked. Tap **Edit** on a key there, or open a SharedPreferences event in Changes and use **Edit Value**, to write a new value to that key. The value keeps the type already stored (text, `true`/`false`, `Int`, `Long` or `Float`), so the app reads the edited value the next time it reads the key. String sets can't be edited. The edit goes through the audited instance, so it is recorded in the Audit too. With `Access.Handshake`, editing needs a token signed with the `edit_storage` scope.
+
 ### KMP
 
 Add the artifacts to the shared module and the no-op twins to release builds of the apps:
 
 ```kotlin
 commonMain.dependencies {
-    implementation("io.github.r1b2ns:stackaudit-core:1.1.1")
-    implementation("io.github.r1b2ns:stackaudit-ktor:1.1.1")
-    implementation("io.github.r1b2ns:stackaudit-sqldelight:1.1.1")
-    implementation("io.github.r1b2ns:stackaudit-settings:1.1.1")
-    implementation("io.github.r1b2ns:stackaudit-ui:1.1.1")
+    implementation("io.github.r1b2ns:stackaudit-core:1.1.3")
+    implementation("io.github.r1b2ns:stackaudit-ktor:1.1.3")
+    implementation("io.github.r1b2ns:stackaudit-sqldelight:1.1.3")
+    implementation("io.github.r1b2ns:stackaudit-settings:1.1.3")
+    implementation("io.github.r1b2ns:stackaudit-ui:1.1.3")
 }
 ```
 
