@@ -313,6 +313,9 @@ public enum class MetaKind {
 
     @SerialName("handshake_rejected")
     HandshakeRejected,
+
+    @SerialName("storage_edited")
+    StorageEdited,
 }
 
 @Serializable
@@ -425,6 +428,19 @@ public interface StorageRecorder {
     public val isCapturingStorage: Boolean
 
     public fun record(change: StorageChange)
+}
+
+public interface StorageEditor {
+    public fun canEdit(
+        store: String,
+        key: String,
+    ): Boolean
+
+    public fun write(
+        store: String,
+        key: String,
+        value: String,
+    ): Boolean
 }
 
 public class DatabaseStatement(

@@ -37,6 +37,58 @@ final class StorageTests: XCTestCase {
         XCTAssertFalse(text.contains("com.apple.something"))
     }
 
+    func testUserDefaultsEditorKeepsTheStoredType() throws {
+        let suite = "io.github.r1b2ns.stackaudit.tests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("light", forKey: "theme")
+        defaults.set(true, forKey: "onboarded")
+        defaults.set(3, forKey: "launches")
+        defaults.set(1.5, forKey: "ratio")
+        defaults.set(Data([1, 2]), forKey: "blob")
+        let editor = UserDefaultsEditor()
+        editor.add(defaults, name: "test-suite")
+
+        XCTAssertTrue(editor.write(store: "test-suite", key: "theme", value: "dark"))
+        XCTAssertEqual(defaults.string(forKey: "theme"), "dark")
+
+        XCTAssertTrue(editor.write(store: "test-suite", key: "onboarded", value: "false"))
+        XCTAssertEqual(defaults.object(forKey: "onboarded") as? Bool, false)
+        XCTAssertFalse(editor.write(store: "test-suite", key: "onboarded", value: "maybe"))
+
+        XCTAssertTrue(editor.write(store: "test-suite", key: "launches", value: "10"))
+        XCTAssertEqual(defaults.integer(forKey: "launches"), 10)
+        XCTAssertFalse(editor.write(store: "test-suite", key: "launches", value: "ten"))
+
+        XCTAssertTrue(editor.write(store: "test-suite", key: "ratio", value: "2.25"))
+        XCTAssertEqual(defaults.double(forKey: "ratio"), 2.25)
+
+        XCTAssertTrue(editor.write(store: "test-suite", key: "new_key", value: "hello"))
+        XCTAssertEqual(defaults.string(forKey: "new_key"), "hello")
+
+        XCTAssertFalse(editor.canEdit(store: "test-suite", key: "blob"))
+        XCTAssertFalse(editor.write(store: "test-suite", key: "blob", value: "x"))
+        XCTAssertFalse(editor.canEdit(store: "unknown", key: "theme"))
+    }
+
+    func testEditedValueIsRecordedByTheWatcher() async throws {
+        let suite = "io.github.r1b2ns.stackaudit.tests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("light", forKey: "theme")
+        let watcher = UserDefaultsWatcher(defaults: defaults, name: "edit-suite", domain: suite)
+        watcher.start()
+        let editor = UserDefaultsEditor()
+        editor.add(defaults, name: "edit-suite")
+        XCTAssertTrue(editor.write(store: "edit-suite", key: "theme", value: "dark"))
+        watcher.check()
+        watcher.stop()
+
+        let text = try await log()
+        XCTAssertTrue(text.contains("edit-suite set theme"), text)
+        XCTAssertTrue(text.contains(#""newValue":"dark""#), text)
+    }
+
     func testDescribeFormatsValues() {
         XCTAssertEqual(UserDefaultsWatcher.describe(Data([1, 2, 3])), "<3 bytes>")
         XCTAssertEqual(UserDefaultsWatcher.describe(42), "42")

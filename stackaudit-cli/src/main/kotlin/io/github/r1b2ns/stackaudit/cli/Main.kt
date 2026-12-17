@@ -90,13 +90,13 @@ class Cli(
     }
 
     companion object {
-        val KNOWN_SCOPES = setOf("read", "read_secrets", "flags")
+        val KNOWN_SCOPES = setOf("read", "read_secrets", "flags", "edit_storage")
 
         val USAGE =
             """
             usage:
               stackaudit-cli keygen [--out <dir>]
-              stackaudit-cli sign --key <file> --app-id <id> [--scope read,read_secrets,flags] [--ttl 15m] [--device <id>] [--scheme <app scheme>]
+              stackaudit-cli sign --key <file> --app-id <id> [--scope read,read_secrets,flags,edit_storage] [--ttl 15m] [--device <id>] [--scheme <app scheme>]
             """.trimIndent()
 
         fun parse(args: List<String>): Map<String, String> {

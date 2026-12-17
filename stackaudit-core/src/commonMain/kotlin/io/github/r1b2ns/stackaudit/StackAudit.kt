@@ -237,6 +237,42 @@ public object StackAudit :
         this.viewer = viewer
     }
 
+    private val storageEditors = MutableStateFlow<Map<String, StorageEditor>>(emptyMap())
+
+    public fun registerStorageEditor(
+        source: String,
+        editor: StorageEditor,
+    ) {
+        storageEditors.update { it + (source to editor) }
+    }
+
+    public fun unregisterStorageEditor(source: String) {
+        storageEditors.update { it - source }
+    }
+
+    public fun canEditStorage(
+        source: String,
+        store: String,
+        key: String?,
+    ): Boolean {
+        if (key == null || !allows(Scope.EditStorage)) return false
+        val editor = storageEditors.value[source] ?: return false
+        return runCatching { editor.canEdit(store, key) }.getOrDefault(false)
+    }
+
+    public fun editStorage(
+        source: String,
+        store: String,
+        key: String,
+        value: String,
+    ): Boolean {
+        if (!canEditStorage(source, store, key)) return false
+        val editor = storageEditors.value[source] ?: return false
+        val written = runCatching { editor.write(store, key, value) }.getOrDefault(false)
+        if (written) engine.value?.recordMeta(MetaKind.StorageEdited, "storage edited: $store $key")
+        return written
+    }
+
     public fun show(): Boolean {
         val current = engine.value
         if (current == null) {

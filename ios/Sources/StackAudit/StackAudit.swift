@@ -77,8 +77,15 @@ public enum StackAudit {
 
     private static var watchers: [String: UserDefaultsWatcher] = [:]
 
+    static let defaultsEditor: UserDefaultsEditor = {
+        let editor = UserDefaultsEditor()
+        StackAuditBridge.shared.registerStorageEditor(source: UserDefaultsEditor.source, editor: editor)
+        return editor
+    }()
+
     public static func watch(_ defaults: UserDefaults, suiteName: String? = nil) {
         let name = suiteName ?? "standard"
+        defaultsEditor.add(defaults, name: name)
         guard watchers[name] == nil else { return }
         let watcher = UserDefaultsWatcher(defaults: defaults, name: name, domain: suiteName ?? Bundle.main.bundleIdentifier)
         watcher.start()

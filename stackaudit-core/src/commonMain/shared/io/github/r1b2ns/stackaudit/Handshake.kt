@@ -8,6 +8,7 @@ public enum class Scope(
     Read("read"),
     ReadSecrets("read_secrets"),
     Flags("flags"),
+    EditStorage("edit_storage"),
     ;
 
     public companion object {

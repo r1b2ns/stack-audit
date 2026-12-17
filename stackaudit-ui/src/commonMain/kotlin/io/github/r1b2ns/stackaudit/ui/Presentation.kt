@@ -5,6 +5,9 @@ import io.github.r1b2ns.stackaudit.BodyRef
 import io.github.r1b2ns.stackaudit.Category
 import io.github.r1b2ns.stackaudit.FlagState
 import io.github.r1b2ns.stackaudit.FlagValue
+import io.github.r1b2ns.stackaudit.SecretScrubber
+import io.github.r1b2ns.stackaudit.StorageOperation
+import io.github.r1b2ns.stackaudit.StoragePayload
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -480,6 +483,11 @@ internal object Presentation {
         }
 
     fun eventCount(count: Int): String = "$count events"
+
+    fun storageEditText(payload: StoragePayload): String {
+        if (payload.operation == StorageOperation.Remove || payload.operation == StorageOperation.Clear) return ""
+        return payload.newValue?.takeUnless { it.contains(SecretScrubber.MASK) }.orEmpty()
+    }
 
     fun editableText(value: FlagValue): String = value.display
 

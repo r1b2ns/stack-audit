@@ -59,7 +59,7 @@ public final class UserDefaultsWatcher {
             let new = after[key]
             guard old != new else { continue }
             StackAuditBridge.shared.recordStorage(
-                source: "user_defaults",
+                source: UserDefaultsEditor.source,
                 store: name,
                 key: key,
                 operation: new == nil ? "remove" : "write",

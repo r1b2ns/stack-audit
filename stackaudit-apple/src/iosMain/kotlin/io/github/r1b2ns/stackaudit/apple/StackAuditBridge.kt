@@ -10,6 +10,7 @@ import io.github.r1b2ns.stackaudit.FlagValue
 import io.github.r1b2ns.stackaudit.HandshakeResult
 import io.github.r1b2ns.stackaudit.TrackingPlan
 import io.github.r1b2ns.stackaudit.StorageChange
+import io.github.r1b2ns.stackaudit.StorageEditor
 import io.github.r1b2ns.stackaudit.StorageOperation
 import io.github.r1b2ns.stackaudit.WebSocketFrame
 import io.github.r1b2ns.stackaudit.WebSocketKind
@@ -161,6 +162,13 @@ public object StackAuditBridge {
     public val isCapturingStorage: Boolean get() = StackAudit.isCapturingStorage
 
     public val isCapturingDatabase: Boolean get() = StackAudit.isCapturingDatabase
+
+    public fun registerStorageEditor(
+        source: String,
+        editor: StorageEditor,
+    ) {
+        StackAudit.registerStorageEditor(source, editor)
+    }
 
     public fun recordStorage(
         source: String,

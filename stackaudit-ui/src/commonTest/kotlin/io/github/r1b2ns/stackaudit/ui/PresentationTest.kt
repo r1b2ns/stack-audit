@@ -5,6 +5,8 @@ import io.github.r1b2ns.stackaudit.BodyRef
 import io.github.r1b2ns.stackaudit.Category
 import io.github.r1b2ns.stackaudit.FlagState
 import io.github.r1b2ns.stackaudit.FlagValue
+import io.github.r1b2ns.stackaudit.StorageOperation
+import io.github.r1b2ns.stackaudit.StoragePayload
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -283,5 +285,18 @@ class PresentationTest {
         assertEquals(FlagValue.Number(2.5), Presentation.parseOverride(FlagValue.Number(1.0), "2.5"))
         assertEquals(null, Presentation.parseOverride(FlagValue.Number(1.0), "abc"))
         assertEquals(FlagValue.Text("x"), Presentation.parseOverride(FlagValue.Text(""), "x"))
+    }
+
+    @Test
+    fun storageEditTextStartsFromTheLoggedValue() {
+        assertEquals("dark", Presentation.storageEditText(StoragePayload("standard", "theme", StorageOperation.Write, "light", "dark")))
+        assertEquals("", Presentation.storageEditText(StoragePayload("standard", "theme", StorageOperation.Write, newValue = null)))
+    }
+
+    @Test
+    fun storageEditTextStaysEmptyForMaskedOrRemovedValues() {
+        assertEquals("", Presentation.storageEditText(StoragePayload("standard", "token", StorageOperation.Write, newValue = "••••9999")))
+        assertEquals("", Presentation.storageEditText(StoragePayload("standard", "theme", StorageOperation.Remove, oldValue = "dark")))
+        assertEquals("", Presentation.storageEditText(StoragePayload("standard", null, StorageOperation.Clear)))
     }
 }

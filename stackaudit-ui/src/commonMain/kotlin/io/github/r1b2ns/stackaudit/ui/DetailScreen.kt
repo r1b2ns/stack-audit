@@ -399,6 +399,7 @@ private fun ColumnScope.PayloadSections(
         is StoragePayload -> {
             payload.oldValue?.let { CodeSection("Old Value", it) { text -> copied("Old Value", text) } }
             payload.newValue?.let { CodeSection("New Value", it) { text -> copied("New Value", text) } }
+            StorageEditSection(detail.event, payload)
         }
         is DatabasePayload -> {
             CodeSection("SQL", payload.sql) { copied("SQL", it) }

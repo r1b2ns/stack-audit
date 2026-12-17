@@ -50,6 +50,31 @@ public object StackAudit :
 
     public fun show(): Boolean = false
 
+    public fun registerStorageEditor(
+        source: String,
+        editor: StorageEditor,
+    ) {
+        source.hashCode()
+        editor.hashCode()
+    }
+
+    public fun unregisterStorageEditor(source: String) {
+        source.hashCode()
+    }
+
+    public fun canEditStorage(
+        source: String,
+        store: String,
+        key: String?,
+    ): Boolean = false.also { listOf(source, store, key).hashCode() }
+
+    public fun editStorage(
+        source: String,
+        store: String,
+        key: String,
+        value: String,
+    ): Boolean = false.also { listOf(source, store, key, value).hashCode() }
+
     override fun record(exchange: HttpExchange) {}
 
     override fun record(frame: WebSocketFrame) {}

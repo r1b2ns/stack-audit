@@ -280,6 +280,10 @@ StackAuditSQL.trace(db!, name: "app.sqlite")
 StackAuditSQL.record(database: "cache", sql: "DELETE FROM items WHERE age > ?", arguments: [30], durationMs: 4, rowsAffected: 12)
 ```
 
+#### Editing UserDefaults from the viewer
+
+Open a UserDefaults event in the Storage tab and use **Edit Value** to write a new value to that key. The value keeps the type already stored (text, `true`/`false`, integer, decimal or ISO 8601 date), so the app reads the edited value the next time it reads the key. Data, arrays and dictionaries can't be edited. Each edit is recorded in the Audit. With `Access.Handshake`, editing needs a token signed with the `edit_storage` scope.
+
 To hook nothing automatically, start with `$0.network = .manual`. Then only sessions created with `configuration.audited()` and sockets wrapped as shown in [WebSocket](#websocket) are recorded. Set `$0.watchStandardUserDefaults = false` to stop watching `UserDefaults.standard`.
 
 ### Flutter (beta)
@@ -577,6 +581,8 @@ stackaudit-cli keygen --out ./keys
 ```bash
 stackaudit-cli sign --key ./keys/stackaudit.key --app-id com.example.app --scope read,read_secrets --ttl 15m --scheme myapp
 ```
+
+Scopes: `read` opens the viewer, `read_secrets` reveals masked values in `ShowAfterHandshake` mode, `flags` allows flag overrides and `edit_storage` allows editing key-value storage.
 
 The `sign` command prints the token and a link of the form `myapp://stackaudit/open?token=…`. Pass incoming links to `StackAudit.handleLink(url)` (Kotlin) or `StackAudit.handle(url:)` (Swift). Keep the private key off the device and out of the repository.
 
