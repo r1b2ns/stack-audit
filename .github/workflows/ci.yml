@@ -53,7 +53,7 @@ jobs:
       - run: flutter test
 
   ios:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -62,10 +62,13 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - name: Select Xcode 26
+        run: sudo xcode-select -s /Applications/Xcode_26.3.app
       - name: Pick an iPhone simulator
         run: |
           xcodebuild -version
-          udid=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          udid=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries | sort_by(.key) | reverse[] | select(.key | contains("iOS-26")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          test -n "$udid" && test "$udid" != null
           echo "SIMULATOR_ID=$udid" >> "$GITHUB_ENV"
       - name: Kotlin tests on the iOS simulator
         run: ./gradlew :stackaudit-core:iosSimulatorArm64Test :stackaudit-ktor:iosSimulatorArm64Test
