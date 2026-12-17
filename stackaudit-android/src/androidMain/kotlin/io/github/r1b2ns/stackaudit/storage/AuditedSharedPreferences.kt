@@ -10,7 +10,7 @@ import io.github.r1b2ns.stackaudit.StorageRecorder
 public fun SharedPreferences.audited(
     name: String,
     recorder: StorageRecorder = StackAudit,
-): SharedPreferences = if (this is AuditedSharedPreferences) this else AuditedSharedPreferences(this, name, recorder)
+): SharedPreferences = (this as? AuditedSharedPreferences ?: AuditedSharedPreferences(this, name, recorder)).also { SharedPreferencesStores.track(name, it) }
 
 public fun Context.auditedSharedPreferences(
     name: String,
@@ -146,8 +146,8 @@ internal class AuditedSharedPreferences(
         }
     }
 
-    private companion object {
-        const val SOURCE = "shared_preferences"
+    companion object {
+        private const val SOURCE = SharedPreferencesStores.SOURCE
 
         fun describe(value: Any?): String? =
             when (value) {
