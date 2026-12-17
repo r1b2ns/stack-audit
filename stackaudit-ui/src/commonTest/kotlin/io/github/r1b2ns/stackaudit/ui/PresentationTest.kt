@@ -299,4 +299,33 @@ class PresentationTest {
         assertEquals("", Presentation.storageEditText(StoragePayload("standard", "theme", StorageOperation.Remove, oldValue = "dark")))
         assertEquals("", Presentation.storageEditText(StoragePayload("standard", null, StorageOperation.Clear)))
     }
+
+    @Test
+    fun flagGroupsPutEditedFlagsFirstAndSortEachGroup() {
+        val states =
+            listOf(
+                FlagState("zeta", "firebase", FlagValue.Bool(false)),
+                FlagState("limit", "firebase", FlagValue.Number(3.0), overrideValue = FlagValue.Number(9.0)),
+                FlagState("alpha", "firebase", FlagValue.Text("a")),
+                FlagState("beta", "firebase", FlagValue.Bool(false), overrideValue = FlagValue.Bool(true)),
+            )
+        val (edited, others) = Presentation.flagGroups(states, "")
+        assertEquals(listOf("beta", "limit"), edited.map { it.key })
+        assertEquals(listOf("alpha", "zeta"), others.map { it.key })
+    }
+
+    @Test
+    fun flagGroupsApplyTheSearchToBothGroups() {
+        val states =
+            listOf(
+                FlagState("checkout_new", "firebase", FlagValue.Bool(false), overrideValue = FlagValue.Bool(true)),
+                FlagState("checkout_limit", "firebase", FlagValue.Number(3.0)),
+                FlagState("banner", "firebase", FlagValue.Text("a"), overrideValue = FlagValue.Text("b")),
+            )
+        val (edited, others) = Presentation.flagGroups(states, "checkout")
+        assertEquals(listOf("checkout_new"), edited.map { it.key })
+        assertEquals(listOf("checkout_limit"), others.map { it.key })
+        val (none, rest) = Presentation.flagGroups(states, "missing")
+        assertTrue(none.isEmpty() && rest.isEmpty())
+    }
 }

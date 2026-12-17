@@ -194,7 +194,7 @@ internal fun FlagsScreen() {
     val states by StackAudit.flags.states.collectAsState()
     val canEdit = StackAudit.allows(Scope.Flags)
     val query = navigator.flagQuery
-    val visible = states.values.filter { Presentation.matchesSearch(it, query) }.sortedBy { it.key }
+    val (edited, others) = Presentation.flagGroups(states.values, query)
     TabScreen(
         "Flags",
         trailing = {
@@ -210,24 +210,37 @@ internal fun FlagsScreen() {
             }
             return@TabScreen
         }
-        if (visible.isEmpty()) {
+        if (edited.isEmpty() && others.isEmpty()) {
             CardSection {
                 Txt("No flag matches \"${query.trim()}\".", Modifier.padding(16.dp), size = 17f, color = palette.secondary)
             }
             return@TabScreen
         }
-        CardSection(
-            title = "Flags Read by the App",
-            footer =
-                if (canEdit) {
-                    "Overrides apply right away, are recorded in the Audit and stay saved on this device after the app restarts. App goes back to the value the app resolves."
-                } else {
-                    "Overrides need the flags scope."
-                },
-        ) {
-            visible.forEachIndexed { index, state ->
-                if (index > 0) CardDivider()
-                FlagRow(state, canEdit)
+        if (edited.isNotEmpty()) {
+            CardSection(
+                title = "Edited in Audit",
+                footer = "These flags use the value set here instead of the one the app resolves. Reset one to send it back to the list below.",
+            ) {
+                edited.forEachIndexed { index, state ->
+                    if (index > 0) CardDivider()
+                    FlagRow(state, canEdit)
+                }
+            }
+        }
+        if (others.isNotEmpty()) {
+            CardSection(
+                title = "Flags Read by the App",
+                footer =
+                    if (canEdit) {
+                        "Overrides apply right away, are recorded in the Audit and stay saved on this device after the app restarts. App goes back to the value the app resolves."
+                    } else {
+                        "Overrides need the flags scope."
+                    },
+            ) {
+                others.forEachIndexed { index, state ->
+                    if (index > 0) CardDivider()
+                    FlagRow(state, canEdit)
+                }
             }
         }
     }

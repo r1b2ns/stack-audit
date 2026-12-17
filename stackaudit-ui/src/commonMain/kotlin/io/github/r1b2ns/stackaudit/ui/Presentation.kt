@@ -491,6 +491,15 @@ internal object Presentation {
 
     fun editableText(value: FlagValue): String = value.display
 
+    fun flagGroups(
+        states: Collection<FlagState>,
+        query: String,
+    ): Pair<List<FlagState>, List<FlagState>> =
+        states
+            .filter { matchesSearch(it, query) }
+            .sortedBy { it.key }
+            .partition { it.overrideValue != null }
+
     fun kindTitle(value: FlagValue): String =
         when (value) {
             is FlagValue.Bool -> "true or false"
