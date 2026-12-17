@@ -1,3 +1,7 @@
+## 1.1.4
+
+- Uses StackAudit 1.1.4: on Android, the Storage tab lists the current values of SharedPreferences files wrapped with `audited`, and Edit Value writes through them keeping the stored type.
+
 ## 1.1.3
 
 - Uses StackAudit 1.1.3: tapping a text field inside a scrolling screen of the viewer, such as Edit Value in the Storage tab or a flag override, no longer closes the keyboard right after it opens.

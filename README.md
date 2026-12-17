@@ -82,15 +82,15 @@ Requirements:
 
 ```kotlin
 dependencies {
-    debugImplementation("io.github.r1b2ns:stackaudit-android:1.1.3")
-    debugImplementation("io.github.r1b2ns:stackaudit-ui:1.1.3")
-    releaseImplementation("io.github.r1b2ns:stackaudit-noop:1.1.3")
+    debugImplementation("io.github.r1b2ns:stackaudit-android:1.1.4")
+    debugImplementation("io.github.r1b2ns:stackaudit-ui:1.1.4")
+    releaseImplementation("io.github.r1b2ns:stackaudit-noop:1.1.4")
 
-    debugImplementation("io.github.r1b2ns:stackaudit-ktor:1.1.3")
-    releaseImplementation("io.github.r1b2ns:stackaudit-ktor-noop:1.1.3")
+    debugImplementation("io.github.r1b2ns:stackaudit-ktor:1.1.4")
+    releaseImplementation("io.github.r1b2ns:stackaudit-ktor-noop:1.1.4")
 
-    debugImplementation("io.github.r1b2ns:stackaudit-sqldelight:1.1.3")
-    releaseImplementation("io.github.r1b2ns:stackaudit-sqldelight-noop:1.1.3")
+    debugImplementation("io.github.r1b2ns:stackaudit-sqldelight:1.1.4")
+    releaseImplementation("io.github.r1b2ns:stackaudit-sqldelight-noop:1.1.4")
 }
 ```
 
@@ -120,7 +120,7 @@ Apply it in the app module, next to `com.android.application`. It does nothing i
 ```kotlin
 plugins {
     id("com.android.application")
-    id("io.github.r1b2ns.stackaudit") version "1.1.3"
+    id("io.github.r1b2ns.stackaudit") version "1.1.4"
 }
 
 stackAudit {
@@ -147,7 +147,7 @@ https://github.com/r1b2ns/stack-audit
 Or add it to `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/r1b2ns/stack-audit", from: "1.1.3")
+.package(url: "https://github.com/r1b2ns/stack-audit", from: "1.1.4")
 ```
 
 The package requires iOS 15 or later.
@@ -218,11 +218,11 @@ Add the artifacts to the shared module and the no-op twins to release builds of 
 
 ```kotlin
 commonMain.dependencies {
-    implementation("io.github.r1b2ns:stackaudit-core:1.1.3")
-    implementation("io.github.r1b2ns:stackaudit-ktor:1.1.3")
-    implementation("io.github.r1b2ns:stackaudit-sqldelight:1.1.3")
-    implementation("io.github.r1b2ns:stackaudit-settings:1.1.3")
-    implementation("io.github.r1b2ns:stackaudit-ui:1.1.3")
+    implementation("io.github.r1b2ns:stackaudit-core:1.1.4")
+    implementation("io.github.r1b2ns:stackaudit-ktor:1.1.4")
+    implementation("io.github.r1b2ns:stackaudit-sqldelight:1.1.4")
+    implementation("io.github.r1b2ns:stackaudit-settings:1.1.4")
+    implementation("io.github.r1b2ns:stackaudit-ui:1.1.4")
 }
 ```
 
