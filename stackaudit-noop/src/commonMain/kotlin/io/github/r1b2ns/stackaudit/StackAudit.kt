@@ -62,6 +62,20 @@ public object StackAudit :
         source.hashCode()
     }
 
+    public fun registerStorageBrowser(
+        source: String,
+        browser: StorageBrowser,
+    ) {
+        source.hashCode()
+        browser.hashCode()
+    }
+
+    public fun unregisterStorageBrowser(source: String) {
+        source.hashCode()
+    }
+
+    public fun storageSnapshots(): List<StorageSnapshot> = emptyList()
+
     public fun canEditStorage(
         source: String,
         store: String,

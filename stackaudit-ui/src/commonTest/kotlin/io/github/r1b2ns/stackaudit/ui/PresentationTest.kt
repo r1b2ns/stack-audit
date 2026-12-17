@@ -6,7 +6,9 @@ import io.github.r1b2ns.stackaudit.Category
 import io.github.r1b2ns.stackaudit.FlagState
 import io.github.r1b2ns.stackaudit.FlagValue
 import io.github.r1b2ns.stackaudit.StorageOperation
+import io.github.r1b2ns.stackaudit.StorageEntry
 import io.github.r1b2ns.stackaudit.StoragePayload
+import io.github.r1b2ns.stackaudit.StorageSnapshot
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -327,5 +329,30 @@ class PresentationTest {
         assertEquals(listOf("checkout_limit"), others.map { it.key })
         val (none, rest) = Presentation.flagGroups(states, "missing")
         assertTrue(none.isEmpty() && rest.isEmpty())
+    }
+
+    @Test
+    fun currentValuesFilterKeysValuesAndTypesAndDropEmptyStores() {
+        val snapshots =
+            listOf(
+                StorageSnapshot("user_defaults", "standard", listOf(StorageEntry("theme", "dark", "String"), StorageEntry("launches", "5", "Int"))),
+                StorageSnapshot("user_defaults", "group.app", listOf(StorageEntry("token", "••••9999", "String"))),
+            )
+        assertEquals(snapshots, Presentation.currentValues(snapshots, " "))
+        val byValue = Presentation.currentValues(snapshots, "dark")
+        assertEquals(listOf("standard"), byValue.map { it.store })
+        assertEquals(listOf("theme"), byValue.single().entries.map { it.key })
+        assertEquals(listOf("launches"), Presentation.currentValues(snapshots, "int").single().entries.map { it.key })
+        assertTrue(Presentation.currentValues(snapshots, "missing").isEmpty())
+    }
+
+    @Test
+    fun storeTitlesNameTheSourceAndEditableTextSkipsMasks() {
+        assertEquals("UserDefaults · standard", Presentation.storeTitle("user_defaults", "standard"))
+        assertEquals("SharedPreferences · prefs", Presentation.storeTitle("shared_preferences", "prefs"))
+        assertEquals("custom · x", Presentation.storeTitle("custom", "x"))
+        assertEquals("dark", Presentation.editableStorageText("dark"))
+        assertEquals("", Presentation.editableStorageText("••••9999"))
+        assertEquals("", Presentation.editableStorageText(null))
     }
 }

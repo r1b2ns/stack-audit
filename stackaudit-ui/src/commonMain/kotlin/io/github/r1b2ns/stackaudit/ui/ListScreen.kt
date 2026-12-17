@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,25 +89,38 @@ internal fun StorageScreen() {
     val navigator = LocalNavigator.current
     val filter = navigator.storageFilter
     val query = navigator.storageQuery
+    val view = navigator.storageView
     val all by remember { StackAudit.events(limit = 2_000) }.collectAsState(emptyList())
     val visible = all.filter { filter.matches(it) && Presentation.matchesSearch(it, query) }
     val time = now()
+    var refresh by remember { mutableIntStateOf(0) }
+    val snapshots = remember(all, refresh, view) { if (view == StorageView.Current) StackAudit.storageSnapshots() else emptyList() }
+    val deleting = view == StorageView.Changes && visible.isNotEmpty()
     Column(Modifier.fillMaxSize()) {
         NavBar(
             title = "Storage",
             large = true,
             leading = { BarIcon(Icons.Close, onClick = navigator.onClose) },
-            trailing = { BarIcon(Icons.Trash, enabled = visible.isNotEmpty()) { navigator.confirmDelete(visible) } },
+            trailing = { BarIcon(Icons.Trash, enabled = deleting) { navigator.confirmDelete(visible) } },
         )
-        SearchBar(query, "Search key, table or statement", { navigator.storageQuery = it }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+        val prompt = if (view == StorageView.Current) "Search key or value" else "Search key, table or statement"
+        SearchBar(query, prompt, { navigator.storageQuery = it }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
         LazyColumn(Modifier.fillMaxSize().dismissKeyboardOnScroll(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = tabContentBottom())) {
-            item("chips") {
-                FlowChips(StorageFilter.entries, filter, StorageFilter::title, { navigator.storageFilter = it }, Modifier.padding(top = 4.dp))
+            item("view") {
+                Segmented(StorageView.entries, view, StorageView::title, { navigator.storageView = it }, Modifier.padding(top = 4.dp))
             }
-            item("count") {
-                Txt("${visible.size} events in this filter", Modifier.padding(start = 16.dp, top = 12.dp), size = 13f, color = palette.secondary)
+            when (view) {
+                StorageView.Changes -> {
+                    item("chips") {
+                        FlowChips(StorageFilter.entries, filter, StorageFilter::title, { navigator.storageFilter = it }, Modifier.padding(top = 12.dp))
+                    }
+                    item("count") {
+                        Txt("${visible.size} events in this filter", Modifier.padding(start = 16.dp, top = 12.dp), size = 13f, color = palette.secondary)
+                    }
+                    eventSections(visible, time) { navigator.push(Route.Detail(it, "Storage")) }
+                }
+                StorageView.Current -> currentValueSections(snapshots, query) { refresh++ }
             }
-            eventSections(visible, time) { navigator.push(Route.Detail(it, "Storage")) }
         }
     }
 }

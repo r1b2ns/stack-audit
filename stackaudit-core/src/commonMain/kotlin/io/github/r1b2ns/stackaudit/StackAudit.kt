@@ -250,6 +250,35 @@ public object StackAudit :
         storageEditors.update { it - source }
     }
 
+    private val storageBrowsers = MutableStateFlow<Map<String, StorageBrowser>>(emptyMap())
+
+    public fun registerStorageBrowser(
+        source: String,
+        browser: StorageBrowser,
+    ) {
+        storageBrowsers.update { it + (source to browser) }
+    }
+
+    public fun unregisterStorageBrowser(source: String) {
+        storageBrowsers.update { it - source }
+    }
+
+    public fun storageSnapshots(): List<StorageSnapshot> {
+        val current = engine.value ?: return emptyList()
+        if (!allows(Scope.Read)) return emptyList()
+        return storageBrowsers.value.entries.sortedBy { it.key }.flatMap { (source, browser) ->
+            val stores = runCatching { browser.stores() }.getOrDefault(emptyList())
+            stores.sorted().map { store ->
+                val entries =
+                    runCatching { browser.entries(store) }
+                        .getOrDefault(emptyList())
+                        .sortedBy { it.key }
+                        .map { StorageEntry(it.key, current.maskStorage(it.key, it.value), it.valueType) }
+                StorageSnapshot(source, store, entries)
+            }
+        }
+    }
+
     public fun canEditStorage(
         source: String,
         store: String,

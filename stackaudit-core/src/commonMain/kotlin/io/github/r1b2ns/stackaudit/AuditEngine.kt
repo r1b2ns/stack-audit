@@ -188,6 +188,11 @@ internal class AuditEngine(
             }
         }
 
+    fun maskStorage(
+        key: String,
+        value: String,
+    ): String = if (config.secrets.masksOnWrite) writeScrubber.storageValue(key, value) ?: value else value
+
     fun recordMeta(
         kind: MetaKind,
         message: String,

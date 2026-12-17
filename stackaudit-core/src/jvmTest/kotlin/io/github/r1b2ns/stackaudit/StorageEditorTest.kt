@@ -45,6 +45,8 @@ class StorageEditorTest {
     fun tearDown() =
         runBlocking {
             StackAudit.unregisterStorageEditor("user_defaults")
+            StackAudit.unregisterStorageBrowser("user_defaults")
+            StackAudit.unregisterStorageBrowser("broken")
             StackAudit.stop()
         }
 
@@ -127,4 +129,65 @@ class StorageEditorTest {
             StackAudit.registerStorageEditor("user_defaults", MapEditor(mutableMapOf("standard" to mutableMapOf())))
             assertFalse(StackAudit.canEditStorage("user_defaults", "standard", "theme"))
         }
+
+    private class MapBrowser(
+        val stores: Map<String, Map<String, String>>,
+    ) : StorageBrowser {
+        override fun stores(): List<String> = stores.keys.toList()
+
+        override fun entries(store: String): List<StorageEntry> = stores[store].orEmpty().map { (key, value) -> StorageEntry(key, value, "String") }
+    }
+
+    private object BrokenBrowser : StorageBrowser {
+        override fun stores(): List<String> = error("boom")
+
+        override fun entries(store: String): List<StorageEntry> = error("boom")
+    }
+
+    @Test
+    fun snapshotsListEveryStoreSortedWithSecretsMasked() =
+        runBlocking<Unit> {
+            start()
+            StackAudit.registerStorageBrowser(
+                "user_defaults",
+                MapBrowser(
+                    mapOf(
+                        "suite" to mapOf("b" to "2"),
+                        "standard" to mapOf("theme" to "dark", "access_token" to "abcdefghijkl9999"),
+                    ),
+                ),
+            )
+            StackAudit.registerStorageBrowser("broken", BrokenBrowser)
+
+            val snapshots = StackAudit.storageSnapshots()
+            assertEquals(listOf("standard", "suite"), snapshots.map { it.store })
+            val standard = snapshots.first()
+            assertEquals("user_defaults", standard.source)
+            assertEquals(listOf("access_token", "theme"), standard.entries.map { it.key })
+            assertEquals("••••9999", standard.entries.first().value)
+            assertEquals("dark", standard.entries.last().value)
+            assertEquals("String", standard.entries.last().valueType)
+        }
+
+    @Test
+    fun snapshotsShowSecretsWhenTheAppAllowsIt() =
+        runBlocking<Unit> {
+            start { secrets = Secrets.Show }
+            StackAudit.registerStorageBrowser("user_defaults", MapBrowser(mapOf("standard" to mapOf("access_token" to "abcdefghijkl9999"))))
+            assertEquals("abcdefghijkl9999", StackAudit.storageSnapshots().single().entries.single().value)
+        }
+
+    @Test
+    fun snapshotsAreEmptyWithoutReadAccess() =
+        runBlocking<Unit> {
+            start { access = Access.Hidden }
+            StackAudit.registerStorageBrowser("user_defaults", MapBrowser(mapOf("standard" to mapOf("theme" to "dark"))))
+            assertTrue(StackAudit.storageSnapshots().isEmpty())
+        }
+
+    @Test
+    fun snapshotsAreEmptyBeforeStart() {
+        StackAudit.registerStorageBrowser("user_defaults", MapBrowser(mapOf("standard" to mapOf("theme" to "dark"))))
+        assertTrue(StackAudit.storageSnapshots().isEmpty())
+    }
 }

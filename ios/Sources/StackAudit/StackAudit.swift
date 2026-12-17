@@ -80,12 +80,13 @@ public enum StackAudit {
     static let defaultsEditor: UserDefaultsEditor = {
         let editor = UserDefaultsEditor()
         StackAuditBridge.shared.registerStorageEditor(source: UserDefaultsEditor.source, editor: editor)
+        StackAuditBridge.shared.registerStorageBrowser(source: UserDefaultsEditor.source, browser: editor)
         return editor
     }()
 
     public static func watch(_ defaults: UserDefaults, suiteName: String? = nil) {
         let name = suiteName ?? "standard"
-        defaultsEditor.add(defaults, name: name)
+        defaultsEditor.add(defaults, name: name, domain: suiteName ?? Bundle.main.bundleIdentifier)
         guard watchers[name] == nil else { return }
         let watcher = UserDefaultsWatcher(defaults: defaults, name: name, domain: suiteName ?? Bundle.main.bundleIdentifier)
         watcher.start()

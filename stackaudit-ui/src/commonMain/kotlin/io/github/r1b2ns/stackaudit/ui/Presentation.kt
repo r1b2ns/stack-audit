@@ -8,6 +8,7 @@ import io.github.r1b2ns.stackaudit.FlagValue
 import io.github.r1b2ns.stackaudit.SecretScrubber
 import io.github.r1b2ns.stackaudit.StorageOperation
 import io.github.r1b2ns.stackaudit.StoragePayload
+import io.github.r1b2ns.stackaudit.StorageSnapshot
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -19,6 +20,11 @@ import kotlin.math.roundToLong
 import kotlin.time.Instant
 
 internal enum class Tone { Blue, Orange, Purple, Green, Red, Gray }
+
+internal enum class StorageView(val title: String) {
+    Changes("Changes"),
+    Current("Current Values"),
+}
 
 internal enum class Segment(val title: String) {
     Events("Events"),
@@ -486,7 +492,33 @@ internal object Presentation {
 
     fun storageEditText(payload: StoragePayload): String {
         if (payload.operation == StorageOperation.Remove || payload.operation == StorageOperation.Clear) return ""
-        return payload.newValue?.takeUnless { it.contains(SecretScrubber.MASK) }.orEmpty()
+        return editableStorageText(payload.newValue)
+    }
+
+    fun editableStorageText(value: String?): String = value?.takeUnless { it.contains(SecretScrubber.MASK) }.orEmpty()
+
+    fun storeTitle(
+        source: String,
+        store: String,
+    ): String {
+        val name =
+            when (source) {
+                "user_defaults" -> "UserDefaults"
+                "shared_preferences" -> "SharedPreferences"
+                else -> source
+            }
+        return "$name · $store"
+    }
+
+    fun currentValues(
+        snapshots: List<StorageSnapshot>,
+        query: String,
+    ): List<StorageSnapshot> {
+        if (query.isBlank()) return snapshots
+        return snapshots
+            .map { snapshot ->
+                snapshot.copy(entries = snapshot.entries.filter { matchesTerms(listOfNotNull(it.key, it.value, it.valueType), query) })
+            }.filter { it.entries.isNotEmpty() }
     }
 
     fun editableText(value: FlagValue): String = value.display

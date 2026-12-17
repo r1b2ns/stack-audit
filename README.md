@@ -282,7 +282,7 @@ StackAuditSQL.record(database: "cache", sql: "DELETE FROM items WHERE age > ?", 
 
 #### Editing UserDefaults from the viewer
 
-Open a UserDefaults event in the Storage tab and use **Edit Value** to write a new value to that key. The value keeps the type already stored (text, `true`/`false`, integer, decimal or ISO 8601 date), so the app reads the edited value the next time it reads the key. Data, arrays and dictionaries can't be edited. Each edit is recorded in the Audit. With `Access.Handshake`, editing needs a token signed with the `edit_storage` scope.
+The Storage tab has two views. **Changes** lists every write and removal recorded in the log, across app launches. **Current Values** lists every key stored in the watched UserDefaults right now, including keys the app only reads, with secrets masked. Tap **Edit** on a key there, or open a UserDefaults event in Changes and use **Edit Value**, to write a new value to that key. The value keeps the type already stored (text, `true`/`false`, integer, decimal or ISO 8601 date), so the app reads the edited value the next time it reads the key. Data, arrays and dictionaries can't be edited. Each edit is recorded in the Audit. With `Access.Handshake`, editing needs a token signed with the `edit_storage` scope.
 
 To hook nothing automatically, start with `$0.network = .manual`. Then only sessions created with `configuration.audited()` and sockets wrapped as shown in [WebSocket](#websocket) are recorded. Set `$0.watchStandardUserDefaults = false` to stop watching `UserDefaults.standard`.
 

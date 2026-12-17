@@ -101,6 +101,7 @@ internal class AuditNavigator(
     var recordFilter by mutableStateOf(RecordFilter.All)
     var storageFilter by mutableStateOf(StorageFilter.All)
     var storageQuery by mutableStateOf("")
+    var storageView by mutableStateOf(StorageView.Changes)
     var recordQuery by mutableStateOf("")
     var flagQuery by mutableStateOf("")
     var sheet by mutableStateOf<SheetRoute?>(null)

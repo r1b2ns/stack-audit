@@ -430,6 +430,24 @@ public interface StorageRecorder {
     public fun record(change: StorageChange)
 }
 
+public class StorageEntry(
+    public val key: String,
+    public val value: String,
+    public val valueType: String? = null,
+)
+
+public interface StorageBrowser {
+    public fun stores(): List<String>
+
+    public fun entries(store: String): List<StorageEntry>
+}
+
+public data class StorageSnapshot(
+    val source: String,
+    val store: String,
+    val entries: List<StorageEntry>,
+)
+
 public interface StorageEditor {
     public fun canEdit(
         store: String,

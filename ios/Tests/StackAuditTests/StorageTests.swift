@@ -71,6 +71,30 @@ final class StorageTests: XCTestCase {
         XCTAssertFalse(editor.canEdit(store: "unknown", key: "theme"))
     }
 
+    func testUserDefaultsEditorListsTheSuiteWithTypes() throws {
+        let suite = "io.github.r1b2ns.stackaudit.tests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("dark", forKey: "theme")
+        defaults.set(true, forKey: "onboarded")
+        defaults.set(3, forKey: "launches")
+        defaults.set(1.5, forKey: "ratio")
+        defaults.set(Data([1, 2]), forKey: "blob")
+        defaults.set(["a"], forKey: "list")
+        defaults.set(true, forKey: "com.apple.hidden")
+        let editor = UserDefaultsEditor()
+        editor.add(defaults, name: "list-suite", domain: suite)
+
+        XCTAssertEqual(editor.stores(), ["list-suite"])
+        let entries = editor.entries(store: "list-suite")
+        XCTAssertEqual(entries.map(\.key), ["blob", "launches", "list", "onboarded", "ratio", "theme"])
+        let types = Dictionary(uniqueKeysWithValues: entries.map { ($0.key, $0.valueType ?? "") })
+        XCTAssertEqual(types, ["blob": "Data", "launches": "Int", "list": "Array", "onboarded": "Bool", "ratio": "Double", "theme": "String"])
+        XCTAssertEqual(entries.first { $0.key == "theme" }?.value, "dark")
+        XCTAssertEqual(entries.first { $0.key == "blob" }?.value, "<2 bytes>")
+        XCTAssertTrue(editor.entries(store: "unknown").isEmpty)
+    }
+
     func testEditedValueIsRecordedByTheWatcher() async throws {
         let suite = "io.github.r1b2ns.stackaudit.tests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
