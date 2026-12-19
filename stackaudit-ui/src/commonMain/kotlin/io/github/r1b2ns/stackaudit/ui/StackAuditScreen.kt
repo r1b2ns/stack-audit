@@ -34,12 +34,14 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
@@ -110,6 +112,11 @@ internal class AuditNavigator(
     var query by mutableStateOf("")
     var filter by mutableStateOf(Filter.All)
     var segment by mutableStateOf(Segment.Events)
+    var starSheet by mutableStateOf<StarSheet?>(null)
+
+    fun starTrigger(trigger: StarTrigger) {
+        StarPromptCenter.record(trigger, fixedTab)
+    }
 
     fun push(route: Route) {
         stack.add(route)
@@ -194,6 +201,13 @@ internal suspend fun loadExportEvent(
 
 @Composable
 public fun StackAuditScreen(onClose: () -> Unit) {
+    var counted by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!counted) {
+            counted = true
+            StarPromptCenter.record(StarTrigger.ViewerOpen, null)
+        }
+    }
     AuditRoot(onClose, fixedTab = null) {}
 }
 
@@ -252,6 +266,7 @@ internal fun AuditRoot(
                     shownConfirmation?.let { scope.launch { it.action() } }
                 },
             )
+            StarPromptHost(navigator)
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Toast(navigator.toast)
             }
@@ -325,6 +340,40 @@ private fun SheetHost(navigator: AuditNavigator) {
                     is SheetRoute.Event -> EventExportSheet(route.summary)
                     null -> Unit
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StarPromptHost(navigator: AuditNavigator) {
+    val pending = StarPromptCenter.pending
+    LaunchedEffect(pending, navigator.sheet, navigator.confirmation) {
+        if (pending == null || navigator.sheet != null || navigator.confirmation != null) return@LaunchedEffect
+        delay(600)
+        StarPromptCenter.claim(pending, navigator.fixedTab)?.let { navigator.starSheet = it }
+    }
+    val sheet = navigator.starSheet
+    var shown by remember { mutableStateOf<StarSheet?>(null) }
+    if (sheet != null) shown = sheet
+    val uriHandler = LocalUriHandler.current
+    val close = { navigator.starSheet = null }
+    AnimatedVisibility(sheet != null, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+        Box(Modifier.fillMaxSize()) {
+            shown?.let {
+                StarPromptSheet(
+                    sheet = it,
+                    onClose = close,
+                    onContinue = {
+                        close()
+                        runCatching { uriHandler.openUri(StarPrompt.REPOSITORY) }
+                    },
+                    onStarred = {
+                        StarPromptCenter.prompt.markStarred()
+                        close()
+                        navigator.show("Thanks! This won't show again.")
+                    },
+                )
             }
         }
     }

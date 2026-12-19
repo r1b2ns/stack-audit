@@ -33,3 +33,14 @@ internal actual fun shareFile(
     }
     top.presentViewController(sheet, animated = true, completion = null)
 }
+
+@OptIn(ExperimentalForeignApi::class)
+internal actual fun shareText(text: String) {
+    val top = StackAuditUi.topViewController() ?: return
+    val sheet = UIActivityViewController(activityItems = listOf(text), applicationActivities = null)
+    sheet.popoverPresentationController?.let { popover ->
+        popover.sourceView = top.view
+        top.view.bounds.useContents { popover.sourceRect = CGRectMake(size.width / 2, size.height, 1.0, 1.0) }
+    }
+    top.presentViewController(sheet, animated = true, completion = null)
+}

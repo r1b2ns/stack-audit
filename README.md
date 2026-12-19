@@ -520,6 +520,8 @@ In the Kotlin `Secrets.Mask { }` and `Secrets.ShowAfterHandshake { }` blocks, `h
 
 The person holding the device can also change some settings in the viewer, under **Settings**: which categories are recorded and the storage limit. From Kotlin, the same settings are `StackAudit.setRecording(category, enabled)` and `StackAudit.setStorageLimit(bytes)`.
 
+Every 5th time the viewer opens, and every 2nd time you change a flag or share a log from it, the viewer asks whether you'd like to star StackAudit on GitHub. **Continue** opens the repository. From the second time it asks, **Already starred** stops it for good. The **Support StackAudit** section in **Settings** also has **Star on GitHub** and **Share StackAudit**.
+
 ### Secrets
 
 | Mode | Behavior |

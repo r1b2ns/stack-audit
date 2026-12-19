@@ -10,3 +10,7 @@ internal actual fun shareFile(
     val dir = File(System.getProperty("user.home"), ".stackaudit/exports").apply { mkdirs() }
     File(dir, name).writeText(content)
 }
+
+internal actual fun shareText(text: String) {
+    text.length
+}

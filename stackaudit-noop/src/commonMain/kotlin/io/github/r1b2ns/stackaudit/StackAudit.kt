@@ -168,6 +168,16 @@ public object StackAudit :
         bytes.hashCode()
     }
 
+    public fun viewerSetting(key: String): String? = key.let { null }
+
+    public fun saveViewerSetting(
+        key: String,
+        value: String,
+    ) {
+        key.hashCode()
+        value.hashCode()
+    }
+
     public suspend fun delete(ids: Collection<String>) {
         ids.hashCode()
     }

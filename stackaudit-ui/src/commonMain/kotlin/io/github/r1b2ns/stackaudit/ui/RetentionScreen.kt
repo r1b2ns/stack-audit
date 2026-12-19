@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -137,6 +138,7 @@ internal fun SettingsScreen() {
                     Glyph(Icons.ChevronRight, 13.dp, palette.tertiary)
                 }
             }
+            SupportSection()
             CardSection(title = "Where It Is Stored") {
                 LocationRow(Icons.Phone, "Only on this device. StackAudit never sends the log anywhere.")
                 LocationRow(Icons.Cloud, "Kept in the app's private storage and never synced between devices.")
@@ -282,6 +284,7 @@ private fun FlagRow(
                         BoolChoice.On -> StackAudit.flags.override(state.key, FlagValue.Bool(true))
                         BoolChoice.Off -> StackAudit.flags.override(state.key, FlagValue.Bool(false))
                     }
+                    navigator.starTrigger(StarTrigger.FlagChange)
                 })
             }
             else -> {
@@ -292,6 +295,7 @@ private fun FlagRow(
                     if (parsed != null) {
                         StackAudit.flags.override(state.key, parsed)
                         focus.clearFocus()
+                        navigator.starTrigger(StarTrigger.FlagChange)
                     } else {
                         navigator.show("Not a valid ${Presentation.kindTitle(default)}")
                     }
@@ -321,9 +325,40 @@ private fun FlagRow(
                     HeaderAction("Reset", enabled = state.overrideValue != null) {
                         StackAudit.flags.clearOverride(state.key)
                         focus.clearFocus()
+                        navigator.starTrigger(StarTrigger.FlagChange)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SupportSection() {
+    val uriHandler = LocalUriHandler.current
+    CardSection(
+        title = "Support StackAudit",
+        footer = "StackAudit is free and open source. A star on GitHub helps other developers find it.",
+    ) {
+        LinkRow(Icons.Star, "Star on GitHub") { runCatching { uriHandler.openUri(StarPrompt.REPOSITORY) } }
+        CardDivider()
+        LinkRow(Icons.Share, "Share StackAudit") { shareText(StarPrompt.SHARE_TEXT) }
+    }
+}
+
+@Composable
+private fun LinkRow(
+    icon: ImageVector,
+    title: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).tap(onClick = onClick).padding(start = 16.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Glyph(icon, 20.dp, palette.accent)
+        Box(Modifier.width(12.dp))
+        Txt(title, Modifier.weight(1f), size = 17f, color = palette.accent)
+        Glyph(Icons.ChevronRight, 13.dp, palette.tertiary)
     }
 }

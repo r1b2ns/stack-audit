@@ -328,6 +328,40 @@ internal object Icons {
             }
         }
 
+    val Star =
+        icon("star") {
+            stroke(1.8f) {
+                moveTo(12f, 2.5f)
+                lineTo(14.9f, 8.4f)
+                lineTo(21.4f, 9.3f)
+                lineTo(16.7f, 13.9f)
+                lineTo(17.8f, 20.4f)
+                lineTo(12f, 17.3f)
+                lineTo(6.2f, 20.4f)
+                lineTo(7.3f, 13.9f)
+                lineTo(2.6f, 9.3f)
+                lineTo(9.1f, 8.4f)
+                close()
+            }
+        }
+
+    val StarFill =
+        icon("star.fill") {
+            solid {
+                moveTo(12f, 2.5f)
+                lineTo(14.9f, 8.4f)
+                lineTo(21.4f, 9.3f)
+                lineTo(16.7f, 13.9f)
+                lineTo(17.8f, 20.4f)
+                lineTo(12f, 17.3f)
+                lineTo(6.2f, 20.4f)
+                lineTo(7.3f, 13.9f)
+                lineTo(2.6f, 9.3f)
+                lineTo(9.1f, 8.4f)
+                close()
+            }
+        }
+
     val Close =
         icon("close") {
             stroke(2.2f) {

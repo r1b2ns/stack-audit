@@ -22,6 +22,7 @@ public object StackAuditUi {
     }
 
     public fun viewController(onClose: () -> Unit = {}): UIViewController {
+        StarPromptCenter.record(StarTrigger.ViewerOpen, Tab.Requests)
         val tabs = UITabBarController()
         tabs.tabBar.scrollEdgeAppearance = UITabBarAppearance().apply { configureWithDefaultBackground() }
         val select: (Tab) -> Unit = { tabs.selectedIndex = it.ordinal.toULong() }

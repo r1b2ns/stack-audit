@@ -68,6 +68,15 @@ internal class AuditEngine(
         offer(Pending.Purge(null))
     }
 
+    fun viewerSetting(key: String): String? = queries.setting(VIEWER_PREFIX + key).executeAsOneOrNull()
+
+    fun saveViewerSetting(
+        key: String,
+        value: String,
+    ) {
+        queries.saveSetting(VIEWER_PREFIX + key, value)
+    }
+
     fun isRecording(category: Category): Boolean = category in config.categories && category !in paused.value
 
     fun setRecording(
@@ -752,6 +761,7 @@ internal class AuditEngine(
         const val PAUSED_CATEGORIES = "paused_categories"
         const val STORAGE_LIMIT = "storage_limit"
         const val LAST_EXIT = "last_exit_seen"
+        const val VIEWER_PREFIX = "viewer."
         const val LIMIT_CHECK_EVERY = 50
         const val DELETE_CHUNK = 400
     }

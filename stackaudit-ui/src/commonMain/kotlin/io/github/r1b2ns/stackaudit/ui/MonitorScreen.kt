@@ -46,6 +46,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun MonitorScreen() {
+    val navigator = LocalNavigator.current
     val live by remember { StackAudit.resources }.collectAsState(emptyList())
     val disk by remember { StackAudit.disk }.collectAsState(null)
     val frames by StackAudit.frames.collectAsState()
@@ -66,7 +67,7 @@ internal fun MonitorScreen() {
             BarIcon(Icons.Share, enabled = latest != null && !sharing) {
                 sharing = true
                 scope.launch {
-                    shareMonitor(window, samples, disk, frames, events)
+                    if (shareMonitor(window, samples, disk, frames, events)) navigator.starTrigger(StarTrigger.LogShare)
                     sharing = false
                 }
             }
@@ -105,9 +106,9 @@ private suspend fun shareMonitor(
     disk: DiskUsage?,
     frames: FrameStats?,
     events: List<AuditEventSummary>,
-) {
+): Boolean {
     val report = MonitorReport()
-    if (samples.isEmpty()) return
+    if (samples.isEmpty()) return false
     val generatedAt = now()
     val snapshot =
         MonitorSnapshot(
@@ -123,6 +124,7 @@ private suspend fun shareMonitor(
         )
     shareFile(report.fileName(generatedAt), "application/json", report.json(snapshot))
     StackAudit.recordExport("Monitor · ${samples.size} samples · ${window.title}", samples.size.toLong())
+    return true
 }
 
 private fun monitoringOffReason(): String? {

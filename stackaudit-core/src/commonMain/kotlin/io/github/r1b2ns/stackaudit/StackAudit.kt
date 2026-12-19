@@ -441,6 +441,15 @@ public object StackAudit :
         engine.value?.setStorageLimit(bytes)
     }
 
+    public fun viewerSetting(key: String): String? = engine.value?.viewerSetting(key)
+
+    public fun saveViewerSetting(
+        key: String,
+        value: String,
+    ) {
+        engine.value?.saveViewerSetting(key, value)
+    }
+
     public suspend fun delete(ids: Collection<String>) {
         engine.value?.delete(ids)
     }

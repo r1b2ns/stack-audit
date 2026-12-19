@@ -237,6 +237,7 @@ internal fun BatchExportSheet(route: SheetRoute.Batch) {
                         shareFile("StackAudit-Audit-${exporter.fileStamp(now())}.${format.extension}", format.mimeType, text)
                         StackAudit.recordExport("${format.title} · ${events.size} events · ${selected.title}", events.size.toLong())
                         exporting = false
+                        navigator.starTrigger(StarTrigger.LogShare)
                     }
                 }
                 SectionFooter(
@@ -326,6 +327,7 @@ internal fun EventExportSheet(summary: AuditEventSummary) {
                     BigButton("Share", Modifier.weight(1f), icon = Icons.Share, enabled = current != null) {
                         shareFile("StackAudit-Event-${exporter.fileStamp(now())}.${format.extension}", format.mimeType, preview)
                         record("Shared")
+                        navigator.starTrigger(StarTrigger.LogShare)
                     }
                 }
                 Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.Top) {

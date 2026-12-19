@@ -5,3 +5,5 @@ internal expect fun shareFile(
     mimeType: String,
     content: String,
 )
+
+internal expect fun shareText(text: String)
