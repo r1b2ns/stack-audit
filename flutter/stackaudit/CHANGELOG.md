@@ -1,3 +1,7 @@
+## 1.1.5
+
+- Uses StackAudit 1.1.5: the viewer asks for a GitHub star every 5th time it opens and every 2nd flag change or log share, until you tap Already starred, and Settings has a Support StackAudit section with Star on GitHub and Share StackAudit.
+
 ## 1.1.4
 
 - Uses StackAudit 1.1.4: on Android, the Storage tab lists the current values of SharedPreferences files wrapped with `audited`, and Edit Value writes through them keeping the stored type.
