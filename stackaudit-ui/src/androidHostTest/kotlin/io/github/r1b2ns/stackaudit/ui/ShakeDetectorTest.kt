@@ -17,4 +17,20 @@ class ShakeDetectorTest {
         detector.onAcceleration(30f, 0f, 9.8f, now = 11_200)
         assertEquals(2, shakes)
     }
+
+    @Test
+    fun shakeOpensTheViewerWhenItIsClosed() {
+        assertEquals(ShakeAction.Open, shakeAction(shakeToOpen = true, viewerInFront = false))
+    }
+
+    @Test
+    fun shakeClosesTheViewerWhenItIsInFront() {
+        assertEquals(ShakeAction.Close, shakeAction(shakeToOpen = true, viewerInFront = true))
+    }
+
+    @Test
+    fun shakeDoesNothingWhenShakeToOpenIsOff() {
+        assertEquals(ShakeAction.Ignore, shakeAction(shakeToOpen = false, viewerInFront = false))
+        assertEquals(ShakeAction.Ignore, shakeAction(shakeToOpen = false, viewerInFront = true))
+    }
 }
