@@ -14,6 +14,17 @@ import platform.UIKit.UIWindow
 
 public object StackAuditUi {
     private var installed = false
+    private var presented: UIViewController? = null
+
+    public val isOpen: Boolean
+        get() {
+            val controller = presented ?: return false
+            if (controller.presentingViewController == null && !controller.isBeingPresented() && !controller.isBeingDismissed()) {
+                presented = null
+                return false
+            }
+            return true
+        }
 
     public fun install() {
         if (installed) return
@@ -58,11 +69,20 @@ public object StackAuditUi {
             }
 
     public fun present() {
+        if (isOpen) return
         val top = topViewController() ?: return
-        var controller: UIViewController? = null
-        controller = viewController { controller?.dismissViewControllerAnimated(true, null) }
+        val controller = viewController { dismiss() }
         controller.modalPresentationStyle = UIModalPresentationFullScreen
+        presented = controller
         top.presentViewController(controller, animated = true, completion = null)
+    }
+
+    public fun dismiss() {
+        val controller = presented ?: return
+        if (!isOpen) return
+        controller.dismissViewControllerAnimated(true) {
+            if (presented === controller) presented = null
+        }
     }
 
     internal fun topViewController(): UIViewController? {

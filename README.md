@@ -24,7 +24,7 @@
   <img src="docs/media/viewer.gif" alt="The StackAudit viewer: request list, analytics checked against a tracking plan, search, a request with masked secrets and a feature flag override" width="320">
 </p>
 
-StackAudit is a free, open-source library that records what your app does at runtime and lets you browse it on the device. Shake the phone and see every request, WebSocket frame, stored value, SQL statement, analytics event and feature flag, on Android and iOS, from the same tool.
+StackAudit is a free, open-source library that records what your app does at runtime and lets you browse it on the device. Shake the phone to open it, shake again to close it, and see every request, WebSocket frame, stored value, SQL statement, analytics event and feature flag, on Android and iOS, from the same tool.
 
 ```kotlin
 StackAudit.start()
@@ -104,7 +104,7 @@ The first block is the minimum. Add the Ktor and SQLDelight pairs only if your a
 |---|---|---|
 | `stackaudit-core` | Capture engine, storage, masking, handshake | `stackaudit-noop` |
 | `stackaudit-android` | OkHttp interceptor, SharedPreferences, Room | `stackaudit-noop` |
-| `stackaudit-ui` | Compose Multiplatform viewer, shake to open | |
+| `stackaudit-ui` | Compose Multiplatform viewer, shake to open and close | |
 | `stackaudit-ktor` | Ktor client plugin and WebSocket capture | `stackaudit-ktor-noop` |
 | `stackaudit-sqldelight` | `SqlDriver` wrapper | `stackaudit-sqldelight-noop` |
 | `stackaudit-settings` | multiplatform-settings wrapper | `stackaudit-settings-noop` |
@@ -185,7 +185,7 @@ class App : Application() {
 
 Register the class in `AndroidManifest.xml` with `android:name=".App"` on `<application>`. StackAudit gets the application context by itself through `androidx.startup`, so no other manifest entry is needed.
 
-With `stackaudit-ui` on the classpath, the viewer installs itself at startup. Shake the device or call `StackAudit.show()` to open it. To keep only the manual call, set `StackAuditUi.shakeToOpen = false` from a debug-only source set (see [Installation](#android-and-kmp)).
+With `stackaudit-ui` on the classpath, the viewer installs itself at startup. Shake the device to open it and shake again to close it, or call `StackAudit.show()` to open it. To keep only the manual call, set `StackAuditUi.shakeToOpen = false` from a debug-only source set (see [Installation](#android-and-kmp)).
 
 On Android, `StackAudit.start()` does not capture anything by itself. Wire up the sources you use (the Gradle plugin can do it for OkHttp):
 
@@ -247,7 +247,7 @@ StackAudit.show()
 val controller: UIViewController = StackAuditUi.viewController(onClose = ::closeAudit)
 ```
 
-Apps that use the Swift package do not need this: it installs the viewer and shake to open for you.
+Apps that use the Swift package do not need this: it installs the viewer and shake to open and close for you.
 
 ### iOS
 
@@ -262,7 +262,7 @@ struct MyApp: App {
 }
 ```
 
-Shake the device or call `StackAudit.show()` to open the viewer. Set `$0.shakeToOpen = false` in the configuration to keep only the manual call.
+Shake the device to open the viewer and shake again to close it, or call `StackAudit.show()` to open it. Set `$0.shakeToOpen = false` in the configuration to keep only the manual call.
 
 | Source | How to capture it |
 |---|---|
@@ -305,7 +305,7 @@ Future<void> main() async {
 final client = StackAuditHttpClient(http.Client());
 ```
 
-`StackAuditHttpClient` records every request made through it. Pass it to the packages that accept an `http.Client`. Shake the device or call `StackAudit.show()` to open the viewer.
+`StackAuditHttpClient` records every request made through it. Pass it to the packages that accept an `http.Client`. Shake the device to open the viewer and shake again to close it, or call `StackAudit.show()` to open it.
 
 With [Dio](https://pub.dev/packages/dio), add the interceptor instead:
 
@@ -330,7 +330,7 @@ await StackAudit.recordStorage(
 );
 ```
 
-On iOS, `captureNativeNetwork` (default `true`) also records URLSession traffic made by native code and plugins, and `shakeToOpen` turns shake to open on or off. Android ignores both options.
+On iOS, `captureNativeNetwork` (default `true`) also records URLSession traffic made by native code and plugins, and `shakeToOpen` turns shake to open and close on or off. Android ignores both options.
 
 ### WebSocket
 
@@ -513,7 +513,7 @@ The Swift `start` stops the app with a message if the configuration is invalid. 
 | Flutter frame timings | | | `captureFrames`, `frameBudget` | on, 16 ms |
 | Events buffered before writing | `queueCapacity` | | | 1000 |
 | Automatic URLSession and WebSocket hooks | | `network` (`.automatic`, `.manual`) | `captureNativeNetwork` (iOS only) | on |
-| Shake to open | `StackAuditUi.shakeToOpen` (Android) | `shakeToOpen` | `shakeToOpen` (iOS only) | on |
+| Shake to open and close | `StackAuditUi.shakeToOpen` (Android) | `shakeToOpen` | `shakeToOpen` (iOS only) | on |
 | Watch `UserDefaults.standard` | | `watchStandardUserDefaults` | | on |
 
 In the Kotlin `Secrets.Mask { }` and `Secrets.ShowAfterHandshake { }` blocks, `header`, `jsonField` and `queryParam` add names, `allow` removes a default name, and `matching { name -> ... }` masks every name the predicate accepts. Names are matched without case, and `-` and `_` are treated the same. Swift and Dart take `extraHeaders`, `extraFields` and `allow` lists.

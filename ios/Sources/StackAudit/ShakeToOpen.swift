@@ -30,8 +30,18 @@ enum ShakeToOpen {
         }
     }
 
-    static func handle(_ motion: UIEvent.EventSubtype) {
-        guard motion == .motionShake, StackAudit.shakeToOpen else { return }
-        _ = StackAuditBridge.shared.show()
+    static func handle(
+        _ motion: UIEvent.EventSubtype,
+        shakeToOpen: Bool = StackAudit.shakeToOpen,
+        isOpen: () -> Bool = { StackAuditUi.shared.isOpen },
+        show: () -> Void = { _ = StackAuditBridge.shared.show() },
+        dismiss: () -> Void = { StackAuditUi.shared.dismiss() }
+    ) {
+        guard motion == .motionShake, shakeToOpen else { return }
+        if isOpen() {
+            dismiss()
+        } else {
+            show()
+        }
     }
 }
