@@ -60,17 +60,29 @@ internal class ShakeDetector(
     }
 }
 
+internal enum class ShakeAction { Open, Close, Ignore }
+
+internal fun shakeAction(
+    shakeToOpen: Boolean,
+    viewerInFront: Boolean,
+): ShakeAction =
+    when {
+        !shakeToOpen -> ShakeAction.Ignore
+        viewerInFront -> ShakeAction.Close
+        else -> ShakeAction.Open
+    }
+
 private class ShakeWatcher(
     context: Context,
 ) : Application.ActivityLifecycleCallbacks,
     SensorEventListener {
     private val sensors = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-    private val detector = ShakeDetector { StackAudit.show() }
+    private val detector = ShakeDetector { onShake() }
     private var resumed: Activity? = null
 
     override fun onActivityResumed(activity: Activity) {
         resumed = activity
-        if (!StackAuditUi.shakeToOpen || activity is StackAuditActivity) return
+        if (!StackAuditUi.shakeToOpen) return
         val accelerometer = sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
         sensors.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_UI)
     }
@@ -78,6 +90,14 @@ private class ShakeWatcher(
     override fun onActivityPaused(activity: Activity) {
         if (resumed === activity) resumed = null
         sensors?.unregisterListener(this)
+    }
+
+    private fun onShake() {
+        when (shakeAction(StackAuditUi.shakeToOpen, resumed is StackAuditActivity)) {
+            ShakeAction.Open -> StackAudit.show()
+            ShakeAction.Close -> (resumed as? StackAuditActivity)?.finish()
+            ShakeAction.Ignore -> Unit
+        }
     }
 
     override fun onSensorChanged(event: SensorEvent) {

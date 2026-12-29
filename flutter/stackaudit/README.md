@@ -1,6 +1,6 @@
 # stack_audit
 
-A debug inspector for Flutter apps on Android and iOS. Shake the device and browse every HTTP request, analytics event, feature flag and storage change your app made, with secrets masked before anything is written.
+A debug inspector for Flutter apps on Android and iOS. Shake the device to open it, shake again to close it, and browse every HTTP request, analytics event, feature flag and storage change your app made, with secrets masked before anything is written.
 
 It is the Flutter plugin for [StackAudit](https://github.com/r1b2ns/stack-audit), which also runs in Kotlin Multiplatform, Android and iOS apps with the same viewer.
 
@@ -72,7 +72,7 @@ await StackAudit.recordStorage(
 );
 ```
 
-Shake the device or call `StackAudit.show()` to open the viewer.
+Shake the device to open the viewer and shake again to close it, or call `StackAudit.show()` to open it.
 
 ## Options
 
@@ -86,7 +86,7 @@ await StackAudit.start(const StackAuditOptions(
 ));
 ```
 
-On iOS, `captureNativeNetwork` (default `true`) records URLSession traffic made by native code and plugins, and `shakeToOpen` turns shake to open on or off. Android ignores both.
+On iOS, `captureNativeNetwork` (default `true`) records URLSession traffic made by native code and plugins, and `shakeToOpen` turns shake to open and close on or off. Android ignores both.
 
 Frame timings come from `SchedulerBinding.addTimingsCallback` and are sent to the Monitor tab once per batch. Turn them off with `captureFrames: false`, or set the budget for your screen with `frameBudget` (16 ms by default, `Duration(microseconds: 8333)` for 120 Hz):
 
