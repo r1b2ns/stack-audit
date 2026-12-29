@@ -2,8 +2,8 @@
 import Foundation
 import PackageDescription
 
-let releaseVersion = "1.1.5"
-let releaseChecksum = "1648e581cafb5ad6c724264e87eff2b0271ca55b79e1001acd03122383d27384"
+let releaseVersion = "1.1.6"
+let releaseChecksum = "951325f671515eb0049c9e614f540db5c42744def0fc76c3fd94d9d920fe86ef"
 
 let packageRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().path
 let localKit = "stackaudit-apple/build/XCFrameworks/debug/StackAuditKit.xcframework"
