@@ -79,8 +79,8 @@ public object StackAuditUi {
 
     public fun dismiss() {
         val controller = presented ?: return
-        if (!isOpen) return
-        controller.dismissViewControllerAnimated(true) {
+        val presenter = controller.presentingViewController ?: return
+        presenter.dismissViewControllerAnimated(true) {
             if (presented === controller) presented = null
         }
     }
